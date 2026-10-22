@@ -13,8 +13,10 @@ import { EnterpriseChartWorkspace } from './components/editor/EnterpriseChartWor
 
 export const App: React.FC = () => {
   const sessionState = useEnterpriseStore((state) => state.sessionState);
+  const mfaEnrolled = useEnterpriseStore((state) => state.mfaEnrolled);
   const activeChartId = useEnterpriseStore((state) => state.activeChartId);
   const checkSession = useEnterpriseStore((state) => state.checkSession);
+  const completeMfaEnrollment = useEnterpriseStore((state) => state.completeMfaEnrollment);
 
   useEffect(() => {
     void checkSession();
@@ -25,7 +27,12 @@ export const App: React.FC = () => {
   }
 
   if (sessionState === 'aal1_mfa_required') {
-    return <MfaChallengePage />;
+    return (
+      <MfaChallengePage
+        mfaEnrolled={mfaEnrolled}
+        onAuthenticated={completeMfaEnrollment}
+      />
+    );
   }
 
   if (sessionState === 'aal2_authenticated') {

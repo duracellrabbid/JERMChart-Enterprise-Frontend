@@ -37,12 +37,14 @@ describe('useEnterpriseStore', () => {
   it('initializes with default unauthenticated state', () => {
     const state = useEnterpriseStore.getState();
     expect(state.sessionState).toBe('unauthenticated');
+    expect(state.mfaEnrolled).toBe(false);
     expect(state.currentUser).toBeNull();
     expect(state.users).toEqual([]);
     expect(state.charts).toEqual([]);
     expect(state.activeChartId).toBeNull();
     expect(state.activeVersion).toBeNull();
     expect(state.activePermission).toBeNull();
+    expect(state.activeChartData).toBeNull();
     expect(state.isLoading).toBe(false);
     expect(state.error).toBeNull();
   });
@@ -94,7 +96,7 @@ describe('useEnterpriseStore', () => {
       expect(useEnterpriseStore.getState().error).toBe('Network error');
     });
 
-    it('exchangeMagicLink updates sessionState to aal1_mfa_required', async () => {
+    it('exchangeMagicLink updates sessionState to aal1_mfa_required and sets mfaEnrolled', async () => {
       vi.mocked(enterpriseApi.exchangeMagicLink).mockResolvedValueOnce({
         mfa_enrolled: true,
       });
@@ -104,6 +106,7 @@ describe('useEnterpriseStore', () => {
       expect(enterpriseApi.exchangeMagicLink).toHaveBeenCalledWith('tok_valid');
       expect(res.mfa_enrolled).toBe(true);
       expect(useEnterpriseStore.getState().sessionState).toBe('aal1_mfa_required');
+      expect(useEnterpriseStore.getState().mfaEnrolled).toBe(true);
     });
 
     it('exchangeMagicLink handles rejection and sets error', async () => {
@@ -135,7 +138,7 @@ describe('useEnterpriseStore', () => {
       expect(useEnterpriseStore.getState().error).toBe('Failed to setup TOTP');
     });
 
-    it('verifyTotp upgrades sessionState to aal2_authenticated and populates currentUser', async () => {
+    it('verifyTotp with backup codes keeps sessionState aal1_mfa_required and sets mfaEnrolled until completeMfaEnrollment', async () => {
       vi.mocked(enterpriseApi.verifyTotp).mockResolvedValueOnce({
         backup_codes: ['code-1', 'code-2', 'code-3'],
       });
@@ -144,7 +147,25 @@ describe('useEnterpriseStore', () => {
       const res = await useEnterpriseStore.getState().verifyTotp('123456');
 
       expect(res.backup_codes).toEqual(['code-1', 'code-2', 'code-3']);
+      expect(useEnterpriseStore.getState().sessionState).toBe('aal1_mfa_required');
+      expect(useEnterpriseStore.getState().mfaEnrolled).toBe(true);
+      expect(useEnterpriseStore.getState().currentUser).toEqual(mockUser);
+
+      // Transition to aal2_authenticated on completeMfaEnrollment
+      useEnterpriseStore.getState().completeMfaEnrollment();
       expect(useEnterpriseStore.getState().sessionState).toBe('aal2_authenticated');
+      expect(useEnterpriseStore.getState().mfaEnrolled).toBe(true);
+    });
+
+    it('verifyTotp without backup codes upgrades directly to aal2_authenticated', async () => {
+      vi.mocked(enterpriseApi.verifyTotp).mockResolvedValueOnce({});
+      vi.mocked(enterpriseApi.getMe).mockResolvedValueOnce(mockUser);
+
+      const res = await useEnterpriseStore.getState().verifyTotp('654321');
+
+      expect(res.backup_codes).toBeUndefined();
+      expect(useEnterpriseStore.getState().sessionState).toBe('aal2_authenticated');
+      expect(useEnterpriseStore.getState().mfaEnrolled).toBe(true);
       expect(useEnterpriseStore.getState().currentUser).toEqual(mockUser);
     });
 
@@ -320,18 +341,19 @@ describe('useEnterpriseStore', () => {
       expect(state.activeChartId).toBe('chart_1');
       expect(state.activeVersion).toBe(3);
       expect(state.activePermission).toBe('READ_WRITE');
+      expect(state.activeChartData).toEqual(chartPayload.chart);
     });
 
     it('openChart handles missing permission with default READ_ONLY', async () => {
       const chartPayload = {
         id: 'chart_2',
         version: 1,
-        chart: {},
       };
       vi.mocked(enterpriseApi.getChart).mockResolvedValueOnce(chartPayload);
 
       await useEnterpriseStore.getState().openChart('chart_2');
       expect(useEnterpriseStore.getState().activePermission).toBe('READ_ONLY');
+      expect(useEnterpriseStore.getState().activeChartData).toBeNull();
     });
 
     it('openChart handles rejection and sets error', async () => {
@@ -404,19 +426,23 @@ describe('useEnterpriseStore', () => {
       expect(useEnterpriseStore.getState().error).toBe('General server error');
     });
 
-    it('updateAssignments updates chart assignment item', async () => {
+    it('updateAssignments updates chart assignment item and syncs with state.charts', async () => {
+      useEnterpriseStore.setState({
+        charts: [mockChartSummary, { ...mockChartSummary, id: 'chart_2' }],
+      });
       vi.mocked(enterpriseApi.updateAssignments).mockResolvedValueOnce({
         success: true,
         assignments_count: 1,
       });
 
-      await useEnterpriseStore.getState().updateAssignments('chart_1', [
-        { user_id: 'usr_2', permission: 'READ_ONLY' },
-      ]);
+      const newAssignments = [{ user_id: 'usr_2', permission: 'READ_ONLY' as const }];
+      await useEnterpriseStore.getState().updateAssignments('chart_1', newAssignments);
 
-      expect(enterpriseApi.updateAssignments).toHaveBeenCalledWith('chart_1', [
-        { user_id: 'usr_2', permission: 'READ_ONLY' },
-      ]);
+      expect(enterpriseApi.updateAssignments).toHaveBeenCalledWith('chart_1', newAssignments);
+      const chart1 = useEnterpriseStore.getState().charts.find((c) => c.id === 'chart_1');
+      expect(chart1?.assignments).toEqual(newAssignments);
+      const chart2 = useEnterpriseStore.getState().charts.find((c) => c.id === 'chart_2');
+      expect(chart2?.assignments).toBeUndefined();
     });
 
     it('updateAssignments handles rejection and sets error', async () => {
@@ -478,12 +504,19 @@ describe('useEnterpriseStore', () => {
       expect(useEnterpriseStore.getState().error).toBeNull();
     });
 
-    it('setActiveChart updates active session fields', () => {
+    it('setActiveChart updates active session fields and clears activeChartData when chartId is null', () => {
+      useEnterpriseStore.setState({ activeChartData: { foo: 'bar' } });
       useEnterpriseStore.getState().setActiveChart('chart_x', 5, 'READ_ONLY');
-      const state = useEnterpriseStore.getState();
+      let state = useEnterpriseStore.getState();
       expect(state.activeChartId).toBe('chart_x');
       expect(state.activeVersion).toBe(5);
       expect(state.activePermission).toBe('READ_ONLY');
+      expect(state.activeChartData).toEqual({ foo: 'bar' });
+
+      useEnterpriseStore.getState().setActiveChart(null, null, null);
+      state = useEnterpriseStore.getState();
+      expect(state.activeChartId).toBeNull();
+      expect(state.activeChartData).toBeNull();
     });
   });
 });

@@ -254,7 +254,7 @@ export const AdminTeamModal: React.FC<AdminTeamModalProps> = ({ isOpen, onClose 
     return null;
   }
 
-  const adminCount = users.filter((u) => u.role === 'admin').length;
+  const adminCount = users.filter((u) => u.role === 'admin' && u.status !== 'suspended').length;
   const corporateDomain = currentUser.email_domain;
   const isAdminCapReached = adminCount >= 3;
 

@@ -20,12 +20,14 @@ import * as enterpriseApi from '../services/enterpriseApi';
 export interface EnterpriseState {
   // State
   sessionState: AuthSessionState;
+  mfaEnrolled: boolean;
   currentUser: EnterpriseUser | null;
   users: EnterpriseUser[];
   charts: ChartSummaryItem[];
   activeChartId: string | null;
   activeVersion: number | null;
   activePermission: ChartPermission | null;
+  activeChartData: any | null;
   isLoading: boolean;
   error: string | null;
 
@@ -35,6 +37,7 @@ export interface EnterpriseState {
   exchangeMagicLink: (token: string) => Promise<MagicLinkExchangeResponse>;
   setupTotp: () => Promise<TotpSetupResponse>;
   verifyTotp: (code: string) => Promise<TotpVerifyResponse>;
+  completeMfaEnrollment: () => void;
   logout: () => Promise<void>;
 
   fetchUsers: () => Promise<void>;
@@ -62,12 +65,14 @@ export interface EnterpriseState {
 
 const initialState = {
   sessionState: 'unauthenticated' as AuthSessionState,
+  mfaEnrolled: false,
   currentUser: null as EnterpriseUser | null,
   users: [] as EnterpriseUser[],
   charts: [] as ChartSummaryItem[],
   activeChartId: null as string | null,
   activeVersion: null as number | null,
   activePermission: null as ChartPermission | null,
+  activeChartData: null as any | null,
   isLoading: false,
   error: null as string | null,
 };
@@ -86,11 +91,12 @@ export const useEnterpriseStore = create<EnterpriseState>((set, get) => ({
   clearError: () => set({ error: null }),
 
   setActiveChart: (chartId, version, permission) =>
-    set({
+    set((state) => ({
       activeChartId: chartId,
       activeVersion: version,
       activePermission: permission,
-    }),
+      activeChartData: chartId === null ? null : state.activeChartData,
+    })),
 
   reset: () => set({ ...initialState }),
 
@@ -131,6 +137,7 @@ export const useEnterpriseStore = create<EnterpriseState>((set, get) => ({
       const res = await enterpriseApi.exchangeMagicLink(token);
       set({
         sessionState: 'aal1_mfa_required',
+        mfaEnrolled: Boolean(res.mfa_enrolled),
         isLoading: false,
       });
       return res;
@@ -154,13 +161,21 @@ export const useEnterpriseStore = create<EnterpriseState>((set, get) => ({
     }
   },
 
+  completeMfaEnrollment: () =>
+    set({
+      sessionState: 'aal2_authenticated',
+      mfaEnrolled: true,
+    }),
+
   verifyTotp: async (code: string) => {
     set({ isLoading: true, error: null });
     try {
       const res = await enterpriseApi.verifyTotp(code);
       const user = await enterpriseApi.getMe();
+      const hasBackupCodesToReveal = Boolean(res.backup_codes && res.backup_codes.length > 0);
       set({
-        sessionState: 'aal2_authenticated',
+        sessionState: hasBackupCodesToReveal ? 'aal1_mfa_required' : 'aal2_authenticated',
+        mfaEnrolled: true,
         currentUser: user,
         isLoading: false,
       });
@@ -259,6 +274,7 @@ export const useEnterpriseStore = create<EnterpriseState>((set, get) => ({
         activeChartId: data.id,
         activeVersion: data.version,
         activePermission: data.permission || 'READ_ONLY',
+        activeChartData: data.chart ?? null,
         isLoading: false,
       });
       return data;
@@ -299,7 +315,10 @@ export const useEnterpriseStore = create<EnterpriseState>((set, get) => ({
     set({ isLoading: true, error: null });
     try {
       await enterpriseApi.updateAssignments(chartId, assignments);
-      set({ isLoading: false });
+      set((state) => ({
+        charts: state.charts.map((c) => (c.id === chartId ? { ...c, assignments } : c)),
+        isLoading: false,
+      }));
     } catch (err) {
       const message = extractErrorMessage(err, 'Failed to update assignments');
       set({ error: message, isLoading: false });
@@ -318,6 +337,7 @@ export const useEnterpriseStore = create<EnterpriseState>((set, get) => ({
           activeChartId: isActive ? null : state.activeChartId,
           activeVersion: isActive ? null : state.activeVersion,
           activePermission: isActive ? null : state.activePermission,
+          activeChartData: isActive ? null : state.activeChartData,
           isLoading: false,
         };
       });

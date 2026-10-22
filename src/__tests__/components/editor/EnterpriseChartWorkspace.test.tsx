@@ -110,6 +110,22 @@ describe('EnterpriseChartWorkspace (TDD)', () => {
       expect(useStructureStore.getState().isReadOnly).toBe(true);
       expect(useStructureStore.getState().allowJsonBackup).toBe(false);
     });
+
+    it('uses activeChartData directly on mount without re-fetching from API (single-fetch optimization)', async () => {
+      useEnterpriseStore.setState({
+        sessionState: 'aal2_authenticated',
+        currentUser: mockAdminUser,
+        activeChartId: 'chart_101',
+        activeVersion: 3,
+        activePermission: 'READ_WRITE',
+        activeChartData: sampleChartPayload.chart,
+      });
+
+      render(<EnterpriseChartWorkspace />);
+
+      expect(enterpriseApi.getChart).not.toHaveBeenCalled();
+      expect(useStructureStore.getState().metadata.chartTitle).toBe('Sterling Family Dynasty Trust');
+    });
   });
 
   describe('Back to Dashboard & Unsaved Changes Guard', () => {

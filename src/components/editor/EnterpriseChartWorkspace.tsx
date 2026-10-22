@@ -107,6 +107,7 @@ export const EnterpriseChartWorkspace: React.FC = () => {
   const activeChartId = useEnterpriseStore((state) => state.activeChartId);
   const activeVersion = useEnterpriseStore((state) => state.activeVersion);
   const activePermission = useEnterpriseStore((state) => state.activePermission);
+  const activeChartData = useEnterpriseStore((state) => state.activeChartData);
   const setActiveChart = useEnterpriseStore((state) => state.setActiveChart);
   const saveActiveChart = useEnterpriseStore((state) => state.saveActiveChart);
   const openChart = useEnterpriseStore((state) => state.openChart);
@@ -132,29 +133,43 @@ export const EnterpriseChartWorkspace: React.FC = () => {
     setAllowJsonBackup(allowJson);
   }, [activePermission, currentUser, setReadOnly, setAllowJsonBackup]);
 
-  // Load structure on initial mount if active chart is present
-  const loadChartData = useCallback(async (chartId: string) => {
-    try {
-      const data = await enterpriseApi.getChart(chartId);
-      const chartPayload = data.chart;
+  const applyChartToCanvas = useCallback(
+    (chartPayload: any) => {
       loadStructure(chartPayload);
+      useStructureStore.setState({ undoHistory: [], redoHistory: [] });
       const snap = JSON.stringify({
         metadata: chartPayload.metadata,
         entities: chartPayload.entities,
         relationships: chartPayload.relationships,
       });
       setSavedSnapshot(snap);
-    } catch {
-      // Handled by store/fallback
-    }
-  }, [loadStructure]);
+    },
+    [loadStructure]
+  );
+
+  // Load structure on initial mount if active chart is present
+  const loadChartData = useCallback(
+    async (chartId: string) => {
+      try {
+        const data = await enterpriseApi.getChart(chartId);
+        applyChartToCanvas(data.chart);
+      } catch {
+        // Handled by store/fallback
+      }
+    },
+    [applyChartToCanvas]
+  );
 
   useEffect(() => {
     if (!isMountedRef.current && activeChartId) {
       isMountedRef.current = true;
-      loadChartData(activeChartId);
+      if (activeChartData) {
+        applyChartToCanvas(activeChartData);
+      } else {
+        void loadChartData(activeChartId);
+      }
     }
-  }, [activeChartId, loadChartData]);
+  }, [activeChartId, activeChartData, applyChartToCanvas, loadChartData]);
 
   // Determine dirty state
   const currentSnapshot = JSON.stringify({ metadata, entities, relationships });
@@ -194,14 +209,7 @@ export const EnterpriseChartWorkspace: React.FC = () => {
   const handleReloadCloud = async () => {
     try {
       const fresh = await openChart(activeChartId!);
-      loadStructure(fresh.chart);
-      setSavedSnapshot(
-        JSON.stringify({
-          metadata: fresh.chart.metadata,
-          entities: fresh.chart.entities,
-          relationships: fresh.chart.relationships,
-        })
-      );
+      applyChartToCanvas(fresh.chart);
     } finally {
       setShowConflictModal(false);
     }

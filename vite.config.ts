@@ -44,8 +44,6 @@ export default defineConfig({
         'src/**/__tests__/**',
         'src/test/**',
         'src/types/**',
-        'src/main.tsx',
-        'src/App.tsx',
         '**/*.d.ts',
         '**/*.css',
       ],

@@ -127,6 +127,19 @@ describe('EnterpriseDashboard & Modals (TDD)', () => {
       expect(screen.getByRole('button', { name: /Team & Admins \(2\/3\)/i })).toBeInTheDocument();
     });
 
+    it('renders admin action buttons: excludes suspended admin from Team & Admins counter', () => {
+      useEnterpriseStore.setState({
+        users: [
+          mockAdminUser,
+          { ...mockSecondaryAdmin, status: 'suspended' },
+          mockRegularUser,
+        ],
+      });
+      render(<EnterpriseDashboard />);
+
+      expect(screen.getByRole('button', { name: /Team & Admins \(1\/3\)/i })).toBeInTheDocument();
+    });
+
     it('allows Admin to create a new chart via CreateChartModal', async () => {
       vi.mocked(enterpriseApi.createChart).mockResolvedValueOnce({
         id: 'chart_new',
@@ -166,13 +179,15 @@ describe('EnterpriseDashboard & Modals (TDD)', () => {
       fireEvent.click(submitBtn);
 
       await waitFor(() => {
-        expect(enterpriseApi.createChart).toHaveBeenCalledWith(
-          expect.objectContaining({
+        expect(enterpriseApi.createChart).toHaveBeenCalledWith({
+          metadata: expect.objectContaining({
             chartTitle: 'Beacon Offshore Trust',
             clientReference: 'REF-BOT-01',
             effectiveDate: '2026-11-15',
-          })
-        );
+          }),
+          entities: [],
+          relationships: [],
+        });
       });
     });
 
@@ -293,6 +308,33 @@ describe('EnterpriseDashboard & Modals (TDD)', () => {
       const adminOption = roleSelect.querySelector('option[value="admin"]') as HTMLOptionElement;
       expect(adminOption).toBeDisabled();
       expect(screen.getByText(/Maximum 3 Admins reached/i)).toBeInTheDocument();
+    });
+
+    it('AdminTeamModal does not count suspended admins towards the 3-admin cap', () => {
+      const mockThirdAdmin: EnterpriseUser = {
+        id: 'usr_admin_3',
+        email: 'admin3@acme.com',
+        role: 'admin',
+        is_primary_admin: false,
+        status: 'suspended',
+        organization_id: 'org_1',
+        organization_name: 'Acme Fiduciary Corp',
+        email_domain: 'acme.com',
+      };
+
+      useEnterpriseStore.setState({
+        users: [mockAdminUser, mockSecondaryAdmin, mockThirdAdmin, mockRegularUser],
+      });
+
+      render(<EnterpriseDashboard />);
+
+      fireEvent.click(screen.getByRole('button', { name: /Team & Admins \(2\/3\)/i }));
+
+      expect(screen.getByText('2 / 3 Admins')).toBeInTheDocument();
+
+      const roleSelect = screen.getByLabelText(/Assigned Role/i) as HTMLSelectElement;
+      const adminOption = roleSelect.querySelector('option[value="admin"]') as HTMLOptionElement;
+      expect(adminOption).not.toBeDisabled();
     });
 
     it('AdminTeamModal validates corporate domain before inviting', async () => {

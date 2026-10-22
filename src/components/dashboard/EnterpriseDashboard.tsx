@@ -398,7 +398,7 @@ export const EnterpriseDashboard: React.FC = () => {
   const [deleteTargetChart, setDeleteTargetChart] = useState<ChartSummaryItem | null>(null);
 
   const isAdmin = currentUser?.role === 'admin';
-  const adminCount = users.filter((u) => u.role === 'admin').length;
+  const adminCount = users.filter((u) => u.role === 'admin' && u.status !== 'suspended').length;
 
   useEffect(() => {
     const loadDashboardData = async () => {
@@ -496,7 +496,11 @@ export const EnterpriseDashboard: React.FC = () => {
         isOpen={isCreateModalOpen}
         onClose={() => setIsCreateModalOpen(false)}
         onCreate={async (data) => {
-          await createChart(data);
+          await createChart({
+            metadata: data,
+            entities: [],
+            relationships: [],
+          });
         }}
       />
 
