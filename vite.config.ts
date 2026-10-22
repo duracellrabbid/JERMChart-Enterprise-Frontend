@@ -2,9 +2,25 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
+import path from 'node:path';
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  resolve: {
+    alias: [
+      { find: '@client', replacement: path.resolve(import.meta.dirname, 'client/src') },
+      { find: './client', replacement: path.resolve(import.meta.dirname, 'client') },
+      { find: '../../client', replacement: path.resolve(import.meta.dirname, 'client') },
+      { find: '../../../client', replacement: path.resolve(import.meta.dirname, 'client') },
+      { find: /^react$/, replacement: path.resolve(import.meta.dirname, 'node_modules/react') },
+      { find: /^react\/(.*)$/, replacement: path.resolve(import.meta.dirname, 'node_modules/react/$1') },
+      { find: /^react-dom$/, replacement: path.resolve(import.meta.dirname, 'node_modules/react-dom') },
+      { find: /^react-dom\/(.*)$/, replacement: path.resolve(import.meta.dirname, 'node_modules/react-dom/$1') },
+      { find: /^zustand$/, replacement: path.resolve(import.meta.dirname, 'node_modules/zustand') },
+      { find: /^zustand\/(.*)$/, replacement: path.resolve(import.meta.dirname, 'node_modules/zustand/$1') },
+    ],
+    dedupe: ['react', 'react-dom', 'zustand'],
+  },
   server: {
     proxy: {
       '/api': {

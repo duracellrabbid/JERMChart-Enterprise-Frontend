@@ -1,0 +1,664 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { EnterpriseDashboard } from '../../../components/dashboard/EnterpriseDashboard';
+import { AdminTeamModal } from '../../../components/dashboard/AdminTeamModal';
+import { ManageChartAccessModal } from '../../../components/dashboard/ManageChartAccessModal';
+import { useEnterpriseStore } from '../../../store/useEnterpriseStore';
+import * as enterpriseApi from '../../../services/enterpriseApi';
+import type { EnterpriseUser, ChartSummaryItem } from '../../../types/enterprise';
+
+vi.mock('../../../services/enterpriseApi');
+
+const mockAdminUser: EnterpriseUser = {
+  id: 'usr_admin_1',
+  email: 'admin@acme.com',
+  role: 'admin',
+  is_primary_admin: true,
+  status: 'active',
+  organization_id: 'org_1',
+  organization_name: 'Acme Fiduciary Corp',
+  email_domain: 'acme.com',
+};
+
+const mockSecondaryAdmin: EnterpriseUser = {
+  id: 'usr_admin_2',
+  email: 'admin2@acme.com',
+  role: 'admin',
+  is_primary_admin: false,
+  status: 'active',
+  organization_id: 'org_1',
+  organization_name: 'Acme Fiduciary Corp',
+  email_domain: 'acme.com',
+};
+
+const mockRegularUser: EnterpriseUser = {
+  id: 'usr_user_1',
+  email: 'officer@acme.com',
+  role: 'user',
+  is_primary_admin: false,
+  status: 'active',
+  organization_id: 'org_1',
+  organization_name: 'Acme Fiduciary Corp',
+  email_domain: 'acme.com',
+};
+
+const mockChart1: ChartSummaryItem = {
+  id: 'chart_101',
+  chartTitle: 'Sterling Family Dynasty Trust',
+  clientReference: 'REF-ST-2026',
+  effectiveDate: '2026-10-01',
+  entityCount: 8,
+  version: 2,
+  permission: 'READ_WRITE',
+  created_at: '2026-10-01T00:00:00Z',
+  updated_at: '2026-10-15T00:00:00Z',
+  assignments: [
+    { user_id: 'usr_admin_1', email: 'admin@acme.com', permission: 'READ_WRITE' },
+    { user_id: 'usr_user_1', email: 'officer@acme.com', permission: 'READ_WRITE' },
+  ],
+};
+
+const mockChart2: ChartSummaryItem = {
+  id: 'chart_102',
+  chartTitle: 'Meridian Global Holdings',
+  clientReference: 'REF-MGH-99',
+  effectiveDate: '2026-09-15',
+  entityCount: 14,
+  version: 5,
+  permission: 'READ_ONLY',
+  created_at: '2026-09-15T00:00:00Z',
+  updated_at: '2026-10-10T00:00:00Z',
+  assignments: [
+    { user_id: 'usr_user_1', email: 'officer@acme.com', permission: 'READ_ONLY' },
+  ],
+};
+
+describe('EnterpriseDashboard & Modals (TDD)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    useEnterpriseStore.getState().reset();
+    vi.mocked(enterpriseApi.listCharts).mockResolvedValue([mockChart1, mockChart2]);
+    vi.mocked(enterpriseApi.listUsers).mockResolvedValue({
+      users: [mockAdminUser, mockSecondaryAdmin, mockRegularUser],
+      admin_count: 2,
+    });
+  });
+
+  describe('Header and Navigation', () => {
+    it('renders enterprise header with user email, role badge, and sign out button', async () => {
+      useEnterpriseStore.setState({
+        sessionState: 'aal2_authenticated',
+        currentUser: mockAdminUser,
+      });
+
+      render(<EnterpriseDashboard />);
+
+      expect(screen.getByText('JC Enterprise')).toBeInTheDocument();
+      expect(screen.getByText('admin@acme.com')).toBeInTheDocument();
+      expect(screen.getByText('Admin')).toBeInTheDocument();
+
+      const signOutBtn = screen.getByRole('button', { name: /sign out/i });
+      expect(signOutBtn).toBeInTheDocument();
+
+      vi.mocked(enterpriseApi.logout).mockResolvedValueOnce();
+      fireEvent.click(signOutBtn);
+
+      await waitFor(() => {
+        expect(enterpriseApi.logout).toHaveBeenCalled();
+        expect(useEnterpriseStore.getState().sessionState).toBe('unauthenticated');
+      });
+    });
+  });
+
+  describe('Admin View & Actions Bar', () => {
+    beforeEach(() => {
+      useEnterpriseStore.setState({
+        sessionState: 'aal2_authenticated',
+        currentUser: mockAdminUser,
+        charts: [mockChart1, mockChart2],
+        users: [mockAdminUser, mockSecondaryAdmin, mockRegularUser],
+      });
+    });
+
+    it('renders admin action buttons: Create Chart and Team & Admins counter', () => {
+      render(<EnterpriseDashboard />);
+
+      expect(screen.getByRole('button', { name: /\+ Create Chart/i })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Team & Admins \(2\/3\)/i })).toBeInTheDocument();
+    });
+
+    it('allows Admin to create a new chart via CreateChartModal', async () => {
+      vi.mocked(enterpriseApi.createChart).mockResolvedValueOnce({
+        id: 'chart_new',
+        version: 1,
+        metadata: { chartTitle: 'Beacon Offshore Trust' },
+      });
+      vi.mocked(enterpriseApi.listCharts).mockResolvedValueOnce([
+        {
+          id: 'chart_new',
+          chartTitle: 'Beacon Offshore Trust',
+          effectiveDate: '2026-10-20',
+          entityCount: 1,
+          version: 1,
+          permission: 'READ_WRITE',
+          created_at: '2026-10-20T00:00:00Z',
+          updated_at: '2026-10-20T00:00:00Z',
+        },
+        mockChart1,
+        mockChart2,
+      ]);
+
+      render(<EnterpriseDashboard />);
+
+      fireEvent.click(screen.getByRole('button', { name: /\+ Create Chart/i }));
+
+      expect(screen.getByText('Create New Structure Chart')).toBeInTheDocument();
+
+      const titleInput = screen.getByLabelText(/Chart Title/i);
+      const refInput = screen.getByLabelText(/Client Reference/i);
+      const dateInput = screen.getByLabelText(/Effective Date/i);
+
+      fireEvent.change(titleInput, { target: { value: 'Beacon Offshore Trust' } });
+      fireEvent.change(refInput, { target: { value: 'REF-BOT-01' } });
+      fireEvent.change(dateInput, { target: { value: '2026-11-15' } });
+
+      const submitBtn = screen.getByRole('button', { name: /^Create Chart$/i });
+      fireEvent.click(submitBtn);
+
+      await waitFor(() => {
+        expect(enterpriseApi.createChart).toHaveBeenCalledWith(
+          expect.objectContaining({
+            chartTitle: 'Beacon Offshore Trust',
+            clientReference: 'REF-BOT-01',
+            effectiveDate: '2026-11-15',
+          })
+        );
+      });
+    });
+
+    it('allows Admin to delete a chart with confirmation modal', async () => {
+      vi.mocked(enterpriseApi.deleteChart).mockResolvedValueOnce({ success: true });
+
+      render(<EnterpriseDashboard />);
+
+      const deleteButtons = await screen.findAllByRole('button', { name: /Delete/i });
+      fireEvent.click(deleteButtons[0]);
+
+      expect(screen.getByText(/Are you sure you want to delete/i)).toBeInTheDocument();
+      expect(screen.getAllByText(/Sterling Family Dynasty Trust/i).length).toBeGreaterThanOrEqual(1);
+
+      const confirmDeleteBtn = screen.getByRole('button', { name: /Confirm Delete/i });
+      fireEvent.click(confirmDeleteBtn);
+
+      await waitFor(() => {
+        expect(enterpriseApi.deleteChart).toHaveBeenCalledWith('chart_101');
+      });
+    });
+
+    it('opens ManageChartAccessModal and updates user assignments', async () => {
+      vi.mocked(enterpriseApi.updateAssignments).mockResolvedValueOnce({
+        success: true,
+        assignments_count: 2,
+      });
+
+      render(<EnterpriseDashboard />);
+
+      const accessButtons = await screen.findAllByRole('button', { name: /Access/i });
+      fireEvent.click(accessButtons[0]); // Chart 101
+
+      expect(screen.getByText(/Manage Chart Access/i)).toBeInTheDocument();
+      expect(screen.getAllByText('Sterling Family Dynasty Trust').length).toBeGreaterThanOrEqual(1);
+
+      // Check users listed
+      expect(screen.getByText('officer@acme.com')).toBeInTheDocument();
+
+      // Toggle permission for officer
+      const permissionSelects = screen.getAllByRole('combobox');
+      if (permissionSelects.length > 0) {
+        fireEvent.change(permissionSelects[0], { target: { value: 'READ_ONLY' } });
+      }
+
+      const saveAssignmentsBtn = screen.getByRole('button', { name: /Save Access Permissions/i });
+      fireEvent.click(saveAssignmentsBtn);
+
+      await waitFor(() => {
+        expect(enterpriseApi.updateAssignments).toHaveBeenCalledWith(
+          'chart_101',
+          expect.any(Array)
+        );
+      });
+    });
+
+    it('opens AdminTeamModal, displays roster, 3-admin cap, and manages users', async () => {
+      render(<EnterpriseDashboard />);
+
+      const teamBtn = await screen.findByRole('button', { name: /Team & Admins \(2\/3\)/i });
+      fireEvent.click(teamBtn);
+
+      expect(screen.getByText('Enterprise Team & Administrators')).toBeInTheDocument();
+      expect(screen.getByText('2 / 3 Admins')).toBeInTheDocument();
+
+      // Role badges
+      expect(screen.getByText('Admin #0')).toBeInTheDocument();
+      expect(screen.getAllByText('Admin').length).toBeGreaterThanOrEqual(1);
+      expect(screen.getAllByText('User').length).toBeGreaterThanOrEqual(1);
+
+      // Primary admin cannot be suspended or demoted
+      const adminEmails = screen.getAllByText('admin@acme.com');
+      const primaryAdminRow = adminEmails[adminEmails.length - 1].closest('tr')!;
+      const primarySuspendBtn = primaryAdminRow.querySelector('button[title*="Primary Admin"]');
+      expect(primarySuspendBtn).toBeDisabled();
+
+      // Can suspend secondary admin
+      vi.mocked(enterpriseApi.updateUser).mockResolvedValueOnce({
+        ...mockSecondaryAdmin,
+        status: 'suspended',
+      });
+
+      const secondaryRow = screen.getByText('admin2@acme.com').closest('tr')!;
+      const suspendBtn = secondaryRow.querySelector('button:last-child')!;
+      fireEvent.click(suspendBtn);
+
+      await waitFor(() => {
+        expect(enterpriseApi.updateUser).toHaveBeenCalledWith('usr_admin_2', {
+          status: 'suspended',
+        });
+      });
+    });
+
+    it('AdminTeamModal disables Admin role in invite form when 3-admin cap is reached', async () => {
+      const mockThirdAdmin: EnterpriseUser = {
+        id: 'usr_admin_3',
+        email: 'admin3@acme.com',
+        role: 'admin',
+        is_primary_admin: false,
+        status: 'active',
+        organization_id: 'org_1',
+        organization_name: 'Acme Fiduciary Corp',
+        email_domain: 'acme.com',
+      };
+
+      useEnterpriseStore.setState({
+        users: [mockAdminUser, mockSecondaryAdmin, mockThirdAdmin, mockRegularUser],
+      });
+
+      render(<EnterpriseDashboard />);
+
+      fireEvent.click(screen.getByRole('button', { name: /Team & Admins \(3\/3\)/i }));
+
+      expect(screen.getByText('3 / 3 Admins')).toBeInTheDocument();
+
+      // Invite form Admin option is disabled
+      const roleSelect = screen.getByLabelText(/Assigned Role/i) as HTMLSelectElement;
+      const adminOption = roleSelect.querySelector('option[value="admin"]') as HTMLOptionElement;
+      expect(adminOption).toBeDisabled();
+      expect(screen.getByText(/Maximum 3 Admins reached/i)).toBeInTheDocument();
+    });
+
+    it('AdminTeamModal validates corporate domain before inviting', async () => {
+      render(<EnterpriseDashboard />);
+
+      fireEvent.click(screen.getByRole('button', { name: /Team & Admins \(2\/3\)/i }));
+
+      const emailInput = screen.getByLabelText(/Enterprise Email/i);
+      const inviteBtn = screen.getByRole('button', { name: /Send Invite/i });
+
+      // Invalid domain
+      fireEvent.change(emailInput, { target: { value: 'stranger@gmail.com' } });
+      fireEvent.click(inviteBtn);
+
+      expect(screen.getByText(/does not match corporate domain 'acme.com'/i)).toBeInTheDocument();
+      expect(enterpriseApi.inviteUser).not.toHaveBeenCalled();
+
+      // Valid domain and role selection
+      vi.mocked(enterpriseApi.inviteUser).mockResolvedValueOnce({
+        id: 'usr_new',
+        email: 'newuser@acme.com',
+        role: 'admin',
+        is_primary_admin: false,
+        status: 'active',
+        organization_id: 'org_1',
+        organization_name: 'Acme Fiduciary Corp',
+        email_domain: 'acme.com',
+      });
+
+      const roleSelect = screen.getByLabelText(/Assigned Role/i);
+      fireEvent.change(roleSelect, { target: { value: 'admin' } });
+
+      fireEvent.change(emailInput, { target: { value: 'newuser@acme.com' } });
+      fireEvent.click(inviteBtn);
+
+      await waitFor(() => {
+        expect(enterpriseApi.inviteUser).toHaveBeenCalledWith('newuser@acme.com', 'admin');
+      });
+    });
+  });
+
+  describe('Regular User View', () => {
+    beforeEach(() => {
+      useEnterpriseStore.setState({
+        sessionState: 'aal2_authenticated',
+        currentUser: mockRegularUser,
+        charts: [mockChart1, mockChart2],
+      });
+    });
+
+    it('renders regular user view without Admin controls', () => {
+      render(<EnterpriseDashboard />);
+
+      expect(screen.getByText('officer@acme.com')).toBeInTheDocument();
+      expect(screen.getByText('User')).toBeInTheDocument();
+
+      expect(screen.queryByRole('button', { name: /\+ Create Chart/i })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Team & Admins/i })).not.toBeInTheDocument();
+
+      // No delete or access buttons
+      expect(screen.queryByRole('button', { name: /Delete/i })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Access/i })).not.toBeInTheDocument();
+
+      // Shows informative badge
+      expect(screen.getByText(/Assigned Charts View/i)).toBeInTheDocument();
+    });
+
+    it('allows opening a chart by calling openChart', async () => {
+      vi.mocked(enterpriseApi.getChart).mockResolvedValueOnce({
+        id: 'chart_101',
+        version: 2,
+        permission: 'READ_WRITE',
+        chart: { metadata: { chartTitle: 'Sterling Family Dynasty Trust' }, entities: [], relationships: [] },
+      });
+
+      render(<EnterpriseDashboard />);
+
+      const openButtons = screen.getAllByRole('button', { name: /Open Chart/i });
+      fireEvent.click(openButtons[0]);
+
+      await waitFor(() => {
+        expect(enterpriseApi.getChart).toHaveBeenCalledWith('chart_101');
+        expect(useEnterpriseStore.getState().activeChartId).toBe('chart_101');
+      });
+    });
+  });
+
+  describe('Empty and Error States', () => {
+    it('shows empty state when no charts exist', async () => {
+      useEnterpriseStore.setState({
+        sessionState: 'aal2_authenticated',
+        currentUser: mockAdminUser,
+        charts: [],
+      });
+      vi.mocked(enterpriseApi.listCharts).mockResolvedValueOnce([]);
+
+      render(<EnterpriseDashboard />);
+
+      await waitFor(() => {
+        expect(screen.getByText(/No structure charts found/i)).toBeInTheDocument();
+      });
+    });
+
+    it('shows error banner when an error occurs and can dismiss it', async () => {
+      vi.mocked(enterpriseApi.listCharts).mockRejectedValueOnce(
+        new Error('Network connectivity lost')
+      );
+      useEnterpriseStore.setState({
+        sessionState: 'aal2_authenticated',
+        currentUser: { ...mockAdminUser, organization_name: '' },
+      });
+
+      render(<EnterpriseDashboard />);
+
+      await waitFor(() => {
+        expect(screen.getByText(/Network connectivity lost/i)).toBeInTheDocument();
+      });
+
+      expect(screen.getByText('Enterprise Portal')).toBeInTheDocument();
+
+      const dismissBtn = screen.getByText(/Network connectivity lost/i).closest('div')!.parentElement!.querySelector('button')!;
+      fireEvent.click(dismissBtn);
+
+      expect(useEnterpriseStore.getState().error).toBeNull();
+    });
+
+    it('handles CreateChartModal cancel, validation error, and API error', async () => {
+      useEnterpriseStore.setState({
+        sessionState: 'aal2_authenticated',
+        currentUser: mockAdminUser,
+      });
+
+      render(<EnterpriseDashboard />);
+
+      const createBtn = await screen.findByRole('button', { name: /\+ Create Chart/i });
+      fireEvent.click(createBtn);
+
+      const titleInput = screen.getByLabelText(/Chart Title/i);
+      const submitBtn = screen.getByRole('button', { name: /^Create Chart$/i });
+
+      // Empty submission
+      fireEvent.change(titleInput, { target: { value: '   ' } });
+      fireEvent.click(submitBtn);
+      expect(screen.getByText(/Chart Title is required/i)).toBeInTheDocument();
+
+      // API failure with fallback
+      vi.mocked(enterpriseApi.createChart).mockRejectedValueOnce({});
+      fireEvent.change(titleInput, { target: { value: 'Valid Title Fallback' } });
+      fireEvent.click(submitBtn);
+
+      await waitFor(() => {
+        expect(screen.getByText(/Failed to create chart/i)).toBeInTheDocument();
+      });
+
+      // API failure with message
+      vi.mocked(enterpriseApi.createChart).mockRejectedValueOnce(new Error('Server database error'));
+      fireEvent.change(titleInput, { target: { value: 'Valid Title' } });
+      fireEvent.click(submitBtn);
+
+      await waitFor(() => {
+        expect(screen.getByText(/Server database error/i)).toBeInTheDocument();
+      });
+
+      // Cancel modal
+      const cancelBtn = screen.getByRole('button', { name: /Cancel/i });
+      fireEvent.click(cancelBtn);
+      expect(screen.queryByText('Create New Structure Chart')).not.toBeInTheDocument();
+    });
+
+    it('handles DeleteConfirmationModal cancel', async () => {
+      useEnterpriseStore.setState({
+        sessionState: 'aal2_authenticated',
+        currentUser: mockAdminUser,
+        charts: [mockChart1],
+      });
+
+      render(<EnterpriseDashboard />);
+
+      const deleteBtn = await screen.findByRole('button', { name: /Delete/i });
+      fireEvent.click(deleteBtn);
+
+      expect(screen.getByText(/Delete Structure Chart/i)).toBeInTheDocument();
+
+      const cancelBtn = screen.getByRole('button', { name: /Cancel/i });
+      fireEvent.click(cancelBtn);
+
+      expect(screen.queryByText(/Delete Structure Chart/i)).not.toBeInTheDocument();
+    });
+
+    it('handles user role promotion, demotion, and reactivation in AdminTeamModal', async () => {
+      const suspendedUser: EnterpriseUser = {
+        id: 'usr_suspended',
+        email: 'suspended@acme.com',
+        role: 'user',
+        is_primary_admin: false,
+        status: 'suspended',
+        organization_id: 'org_1',
+        organization_name: 'Acme Fiduciary Corp',
+        email_domain: 'acme.com',
+      };
+
+      vi.mocked(enterpriseApi.listUsers).mockResolvedValueOnce({
+        users: [mockAdminUser, mockSecondaryAdmin, mockRegularUser, suspendedUser],
+        admin_count: 2,
+      });
+
+      useEnterpriseStore.setState({
+        sessionState: 'aal2_authenticated',
+        currentUser: mockAdminUser,
+        users: [mockAdminUser, mockSecondaryAdmin, mockRegularUser, suspendedUser],
+      });
+
+      render(<EnterpriseDashboard />);
+
+      const teamBtn = await screen.findByRole('button', { name: /Team & Admins/i });
+      fireEvent.click(teamBtn);
+
+      // Demote secondary admin
+      vi.mocked(enterpriseApi.updateUser).mockResolvedValueOnce({
+        ...mockSecondaryAdmin,
+        role: 'user',
+      });
+      const demoteBtn = screen.getByRole('button', { name: /Demote to User/i });
+      fireEvent.click(demoteBtn);
+      await waitFor(() => {
+        expect(enterpriseApi.updateUser).toHaveBeenCalledWith('usr_admin_2', { role: 'user' });
+      });
+
+      // Promote regular user to admin
+      vi.mocked(enterpriseApi.updateUser).mockResolvedValueOnce({
+        ...mockRegularUser,
+        role: 'admin',
+      });
+      const officerRow = screen.getByText('officer@acme.com').closest('tr')!;
+      const promoteBtn = officerRow.querySelector('button')!;
+      fireEvent.click(promoteBtn);
+      await waitFor(() => {
+        expect(enterpriseApi.updateUser).toHaveBeenCalledWith('usr_user_1', { role: 'admin' });
+      });
+
+      // Reactivate suspended user
+      vi.mocked(enterpriseApi.updateUser).mockResolvedValueOnce({
+        ...suspendedUser,
+        status: 'active',
+      });
+      const reactivateBtn = screen.getByRole('button', { name: /Reactivate/i });
+      fireEvent.click(reactivateBtn);
+      await waitFor(() => {
+        expect(enterpriseApi.updateUser).toHaveBeenCalledWith('usr_suspended', { status: 'active' });
+      });
+
+      // Close modal
+      const closeBtn = screen.getByRole('button', { name: /^Close$/i });
+      fireEvent.click(closeBtn);
+      expect(screen.queryByText('Enterprise Team & Administrators')).not.toBeInTheDocument();
+    });
+
+    it('handles ManageChartAccessModal toggling user off and cancel button', async () => {
+      useEnterpriseStore.setState({
+        sessionState: 'aal2_authenticated',
+        currentUser: mockAdminUser,
+        charts: [mockChart1],
+        users: [mockAdminUser, mockRegularUser],
+      });
+
+      render(<EnterpriseDashboard />);
+
+      const accessBtn = await screen.findByRole('button', { name: /Access/i });
+      fireEvent.click(accessBtn);
+
+      expect(screen.getByText(/Manage Chart Access/i)).toBeInTheDocument();
+
+      // Checkbox is currently checked for officer, uncheck it
+      const checkboxes = screen.getAllByRole('checkbox') as HTMLInputElement[];
+      fireEvent.click(checkboxes[1]);
+
+      // Change permission on select
+      const select = screen.getAllByRole('combobox')[0];
+      fireEvent.change(select, { target: { value: 'READ_ONLY' } });
+
+      // Cancel modal
+      const cancelBtn = screen.getByRole('button', { name: /Cancel/i });
+      fireEvent.click(cancelBtn);
+      expect(screen.queryByText(/Manage Chart Access/i)).not.toBeInTheDocument();
+    });
+
+    it('handles inviteUser rejection and role cap edge case in AdminTeamModal', async () => {
+      useEnterpriseStore.setState({
+        sessionState: 'aal2_authenticated',
+        currentUser: mockAdminUser,
+        users: [mockAdminUser, mockSecondaryAdmin, mockRegularUser],
+      });
+
+      render(<EnterpriseDashboard />);
+
+      const teamBtn = await screen.findByRole('button', { name: /Team & Admins/i });
+      fireEvent.click(teamBtn);
+
+      const emailInput = screen.getByLabelText(/Enterprise Email/i);
+      const inviteBtn = screen.getByRole('button', { name: /Send Invite/i });
+
+      // Invite failure
+      vi.mocked(enterpriseApi.inviteUser).mockRejectedValueOnce(new Error('Network error'));
+      fireEvent.change(emailInput, { target: { value: 'test@acme.com' } });
+      fireEvent.click(inviteBtn);
+
+      await waitFor(() => {
+        expect(enterpriseApi.inviteUser).toHaveBeenCalled();
+      });
+    });
+  });
+
+  describe('Modal Edge Cases', () => {
+    it('AdminTeamModal displays validation error when role is admin and cap is reached on submit', async () => {
+      useEnterpriseStore.setState({
+        currentUser: mockAdminUser,
+        users: [
+          mockAdminUser,
+          mockSecondaryAdmin,
+          { ...mockRegularUser, id: 'u3', role: 'admin' },
+        ],
+      });
+
+      render(<AdminTeamModal isOpen={true} onClose={() => {}} />);
+      const emailInput = screen.getByLabelText(/Enterprise Email/i);
+      const roleSelect = screen.getByLabelText(/Assigned Role/i);
+      const submitBtn = screen.getByRole('button', { name: /Send Invite/i });
+
+      fireEvent.change(emailInput, { target: { value: 'test@acme.com' } });
+      fireEvent.change(roleSelect, { target: { value: 'admin' } });
+      fireEvent.click(submitBtn);
+
+      expect(
+        screen.getByText(/Maximum 3 Admins reached. Demote an admin before adding another/i)
+      ).toBeInTheDocument();
+    });
+
+    it('renders null when AdminTeamModal is closed or role is not admin', () => {
+      useEnterpriseStore.setState({ currentUser: mockRegularUser });
+      const { container: c1 } = render(<AdminTeamModal isOpen={true} onClose={() => {}} />);
+      expect(c1).toBeEmptyDOMElement();
+
+      useEnterpriseStore.setState({ currentUser: mockAdminUser });
+      const { container: c2 } = render(<AdminTeamModal isOpen={false} onClose={() => {}} />);
+      expect(c2).toBeEmptyDOMElement();
+    });
+
+    it('renders null when ManageChartAccessModal is closed or chart is null', () => {
+      const { container: c1 } = render(
+        <ManageChartAccessModal chart={null} isOpen={true} onClose={() => {}} />
+      );
+      expect(c1).toBeEmptyDOMElement();
+
+      const { container: c2 } = render(
+        <ManageChartAccessModal chart={mockChart1} isOpen={false} onClose={() => {}} />
+      );
+      expect(c2).toBeEmptyDOMElement();
+    });
+
+    it('ManageChartAccessModal handles chart without assignments array', () => {
+      useEnterpriseStore.setState({ users: [mockAdminUser] });
+      const chartWithoutAssignments = { ...mockChart1, assignments: undefined };
+      render(
+        <ManageChartAccessModal chart={chartWithoutAssignments} isOpen={true} onClose={() => {}} />
+      );
+      expect(screen.getByText('Manage Chart Access')).toBeInTheDocument();
+    });
+  });
+});

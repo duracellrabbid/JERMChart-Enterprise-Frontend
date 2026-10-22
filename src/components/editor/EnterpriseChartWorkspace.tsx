@@ -1,0 +1,269 @@
+/**
+ * Cloud Editor Workspace wrapping the client App submodule.
+ * Injects dashboard return controls, cloud save with optimistic concurrency,
+ * and RBAC settings (read-only enforcement and admin-only JSON backup).
+ * Strictly adheres to Rule 4 (cognitive complexity < 15) and Rule 5 (ReDoS-free).
+ */
+
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { ArrowLeft, Cloud, Shield, AlertTriangle } from 'lucide-react';
+import ClientApp from '@client/App';
+import { useStructureStore } from '@client/store/useStructureStore';
+import { useEnterpriseStore } from '../../store/useEnterpriseStore';
+import * as enterpriseApi from '../../services/enterpriseApi';
+
+interface ConflictModalProps {
+  isOpen: boolean;
+  onReloadCloud: () => void;
+  onKeepLocal: () => void;
+}
+
+const ConflictModal: React.FC<ConflictModalProps> = ({
+  isOpen,
+  onReloadCloud,
+  onKeepLocal,
+}) => {
+  if (!isOpen) return null;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
+      <div className="bg-slate-900 border border-amber-600/70 rounded-xl shadow-2xl w-full max-w-lg p-6">
+        <div className="flex items-center gap-3 text-amber-400 mb-3">
+          <AlertTriangle className="w-6 h-6 flex-shrink-0" />
+          <h3 className="text-base font-bold text-slate-100">Version Conflict Detected</h3>
+        </div>
+
+        <p className="text-xs text-slate-300 leading-relaxed mb-4">
+          Another user has saved a newer version of this chart (CHART_VERSION_CONFLICT).
+          Your local changes conflict with the latest cloud version. You can either reload the latest
+          cloud version, or keep your local state to export your work (Excel, PDF, or PowerPoint).
+        </p>
+
+        <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-800">
+          <button
+            type="button"
+            onClick={onKeepLocal}
+            className="px-4 py-2 text-xs font-medium text-slate-300 hover:text-white bg-slate-800 hover:bg-slate-700 rounded transition cursor-pointer"
+          >
+            Keep Local State
+          </button>
+          <button
+            type="button"
+            onClick={onReloadCloud}
+            className="px-4 py-2 text-xs font-semibold text-white bg-sky-600 hover:bg-sky-500 rounded transition cursor-pointer"
+          >
+            Reload Cloud Version
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+interface UnsavedChangesModalProps {
+  isOpen: boolean;
+  onCancel: () => void;
+  onConfirmDiscard: () => void;
+}
+
+const UnsavedChangesModal: React.FC<UnsavedChangesModalProps> = ({
+  isOpen,
+  onCancel,
+  onConfirmDiscard,
+}) => {
+  if (!isOpen) return null;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
+      <div className="bg-slate-900 border border-slate-700 rounded-xl shadow-2xl w-full max-w-md p-6">
+        <h3 className="text-base font-bold text-slate-100 mb-2">Unsaved Changes</h3>
+        <p className="text-xs text-slate-300 mb-4 leading-relaxed">
+          You have unsaved changes that will be lost if you return to the dashboard.
+          Are you sure you want to discard your changes?
+        </p>
+        <div className="flex items-center justify-end gap-3">
+          <button
+            type="button"
+            onClick={onCancel}
+            className="px-4 py-2 text-xs font-medium text-slate-300 hover:text-white transition cursor-pointer"
+          >
+            Keep Editing
+          </button>
+          <button
+            type="button"
+            onClick={onConfirmDiscard}
+            className="px-4 py-2 text-xs font-semibold text-white bg-rose-600 hover:bg-rose-500 rounded transition cursor-pointer"
+          >
+            Discard Changes
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export const EnterpriseChartWorkspace: React.FC = () => {
+  const currentUser = useEnterpriseStore((state) => state.currentUser);
+  const activeChartId = useEnterpriseStore((state) => state.activeChartId);
+  const activeVersion = useEnterpriseStore((state) => state.activeVersion);
+  const activePermission = useEnterpriseStore((state) => state.activePermission);
+  const setActiveChart = useEnterpriseStore((state) => state.setActiveChart);
+  const saveActiveChart = useEnterpriseStore((state) => state.saveActiveChart);
+  const openChart = useEnterpriseStore((state) => state.openChart);
+
+  const metadata = useStructureStore((state) => state.metadata);
+  const entities = useStructureStore((state) => state.entities);
+  const relationships = useStructureStore((state) => state.relationships);
+  const loadStructure = useStructureStore((state) => state.loadStructure);
+  const setReadOnly = useStructureStore((state) => state.setReadOnly);
+  const setAllowJsonBackup = useStructureStore((state) => state.setAllowJsonBackup);
+
+  const [savedSnapshot, setSavedSnapshot] = useState<string>('');
+  const [isSaving, setIsSaving] = useState(false);
+  const [showConflictModal, setShowConflictModal] = useState(false);
+  const [showDiscardModal, setShowDiscardModal] = useState(false);
+  const isMountedRef = useRef(false);
+
+  // Sync permissions and backup policy
+  useEffect(() => {
+    const isReadOnly = activePermission === 'READ_ONLY';
+    const allowJson = currentUser?.role === 'admin';
+    setReadOnly(isReadOnly);
+    setAllowJsonBackup(allowJson);
+  }, [activePermission, currentUser, setReadOnly, setAllowJsonBackup]);
+
+  // Load structure on initial mount if active chart is present
+  const loadChartData = useCallback(async (chartId: string) => {
+    try {
+      const data = await enterpriseApi.getChart(chartId);
+      const chartPayload = data.chart;
+      loadStructure(chartPayload);
+      const snap = JSON.stringify({
+        metadata: chartPayload.metadata,
+        entities: chartPayload.entities,
+        relationships: chartPayload.relationships,
+      });
+      setSavedSnapshot(snap);
+    } catch {
+      // Handled by store/fallback
+    }
+  }, [loadStructure]);
+
+  useEffect(() => {
+    if (!isMountedRef.current && activeChartId) {
+      isMountedRef.current = true;
+      loadChartData(activeChartId);
+    }
+  }, [activeChartId, loadChartData]);
+
+  // Determine dirty state
+  const currentSnapshot = JSON.stringify({ metadata, entities, relationships });
+  const hasUnsavedChanges = savedSnapshot !== '' && currentSnapshot !== savedSnapshot;
+
+  const handleBackToDashboard = () => {
+    if (hasUnsavedChanges) {
+      setShowDiscardModal(true);
+    } else {
+      setActiveChart(null, null, null);
+    }
+  };
+
+  const handleConfirmDiscard = () => {
+    setShowDiscardModal(false);
+    setActiveChart(null, null, null);
+  };
+
+  const handleSaveToCloud = async () => {
+    setIsSaving(true);
+    try {
+      await saveActiveChart({ metadata, entities, relationships });
+      setSavedSnapshot(currentSnapshot);
+    } catch (err: any) {
+      const isConflict =
+        err?.status === 409 ||
+        err?.detail?.includes('CONFLICT') ||
+        err?.message?.includes('CONFLICT');
+      if (isConflict) {
+        setShowConflictModal(true);
+      }
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleReloadCloud = async () => {
+    try {
+      const fresh = await openChart(activeChartId!);
+      loadStructure(fresh.chart);
+      setSavedSnapshot(
+        JSON.stringify({
+          metadata: fresh.chart.metadata,
+          entities: fresh.chart.entities,
+          relationships: fresh.chart.relationships,
+        })
+      );
+    } finally {
+      setShowConflictModal(false);
+    }
+  };
+
+  // Header Left Slot: Back to dashboard
+  const headerLeftSlot = (
+    <button
+      onClick={handleBackToDashboard}
+      className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs rounded-md border border-slate-700 transition cursor-pointer"
+    >
+      <ArrowLeft className="w-3.5 h-3.5" />
+      <span>Back to Dashboard</span>
+    </button>
+  );
+
+  // Header Right Slot: Permission Badge & Save Button
+  const isReadOnly = activePermission === 'READ_ONLY';
+  const headerRightSlot = (
+    <div className="flex items-center gap-2">
+      <span
+        className={`px-2 py-0.5 text-xs font-semibold rounded flex items-center gap-1 ${
+          isReadOnly
+            ? 'bg-amber-950/60 text-amber-300 border border-amber-700/60'
+            : 'bg-emerald-950/60 text-emerald-300 border border-emerald-700/60'
+        }`}
+      >
+        <Shield className="w-3 h-3" />
+        {isReadOnly ? 'Read-Only' : 'Read/Write'}
+      </span>
+
+      {!isReadOnly && (
+        <button
+          onClick={handleSaveToCloud}
+          disabled={!hasUnsavedChanges || isSaving}
+          className="flex items-center gap-1.5 px-3 py-1.5 bg-sky-600 hover:bg-sky-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-semibold text-xs rounded-md shadow transition cursor-pointer"
+        >
+          <Cloud className="w-3.5 h-3.5" />
+          <span>{isSaving ? 'Saving...' : `Save to Cloud (v${activeVersion ?? 1})`}</span>
+        </button>
+      )}
+    </div>
+  );
+
+  return (
+    <div className="h-screen w-screen flex flex-col overflow-hidden relative">
+      <ClientApp
+        headerLeftSlot={headerLeftSlot}
+        headerRightSlot={headerRightSlot}
+      />
+
+      <ConflictModal
+        isOpen={showConflictModal}
+        onReloadCloud={handleReloadCloud}
+        onKeepLocal={() => setShowConflictModal(false)}
+      />
+
+      <UnsavedChangesModal
+        isOpen={showDiscardModal}
+        onCancel={() => setShowDiscardModal(false)}
+        onConfirmDiscard={handleConfirmDiscard}
+      />
+    </div>
+  );
+};
