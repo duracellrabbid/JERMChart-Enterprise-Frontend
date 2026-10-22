@@ -1,58 +1,65 @@
 /// <reference types="vitest" />
-import { defineConfig } from 'vite';
+import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import path from 'node:path';
 
-export default defineConfig({
-  plugins: [react(), tailwindcss()],
-  resolve: {
-    alias: [
-      { find: '@client', replacement: path.resolve(import.meta.dirname, 'client/src') },
-      { find: './client', replacement: path.resolve(import.meta.dirname, 'client') },
-      { find: '../../client', replacement: path.resolve(import.meta.dirname, 'client') },
-      { find: '../../../client', replacement: path.resolve(import.meta.dirname, 'client') },
-      { find: /^react$/, replacement: path.resolve(import.meta.dirname, 'node_modules/react') },
-      { find: /^react\/(.*)$/, replacement: path.resolve(import.meta.dirname, 'node_modules/react/$1') },
-      { find: /^react-dom$/, replacement: path.resolve(import.meta.dirname, 'node_modules/react-dom') },
-      { find: /^react-dom\/(.*)$/, replacement: path.resolve(import.meta.dirname, 'node_modules/react-dom/$1') },
-      { find: /^zustand$/, replacement: path.resolve(import.meta.dirname, 'node_modules/zustand') },
-      { find: /^zustand\/(.*)$/, replacement: path.resolve(import.meta.dirname, 'node_modules/zustand/$1') },
-    ],
-    dedupe: ['react', 'react-dom', 'zustand'],
-  },
-  server: {
-    proxy: {
-      '/api': {
-        target: 'http://localhost:8000',
-        changeOrigin: true,
-      },
-    },
-  },
-  test: {
-    globals: true,
-    environment: 'jsdom',
-    setupFiles: './src/test/setup.ts',
-    include: ['src/**/__tests__/**/*.{test,spec}.{ts,tsx}'],
-    exclude: ['client/**', 'node_modules/**', 'dist/**'],
-    coverage: {
-      provider: 'v8',
-      reporter: ['text', 'json', 'html'],
-      include: ['src/**'],
-      exclude: [
-        'client/**',
-        'src/**/__tests__/**',
-        'src/test/**',
-        'src/types/**',
-        '**/*.d.ts',
-        '**/*.css',
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, import.meta.dirname, '');
+  const port = Number(env.VITE_PORT) || 5173;
+  const apiProxyTarget = env.VITE_API_PROXY_TARGET || 'http://localhost:8000';
+
+  return {
+    plugins: [react(), tailwindcss()],
+    resolve: {
+      alias: [
+        { find: '@client', replacement: path.resolve(import.meta.dirname, 'client/src') },
+        { find: './client', replacement: path.resolve(import.meta.dirname, 'client') },
+        { find: '../../client', replacement: path.resolve(import.meta.dirname, 'client') },
+        { find: '../../../client', replacement: path.resolve(import.meta.dirname, 'client') },
+        { find: /^react$/, replacement: path.resolve(import.meta.dirname, 'node_modules/react') },
+        { find: /^react\/(.*)$/, replacement: path.resolve(import.meta.dirname, 'node_modules/react/$1') },
+        { find: /^react-dom$/, replacement: path.resolve(import.meta.dirname, 'node_modules/react-dom') },
+        { find: /^react-dom\/(.*)$/, replacement: path.resolve(import.meta.dirname, 'node_modules/react-dom/$1') },
+        { find: /^zustand$/, replacement: path.resolve(import.meta.dirname, 'node_modules/zustand') },
+        { find: /^zustand\/(.*)$/, replacement: path.resolve(import.meta.dirname, 'node_modules/zustand/$1') },
       ],
-      thresholds: {
-        lines: 100,
-        functions: 100,
-        branches: 100,
-        statements: 100,
+      dedupe: ['react', 'react-dom', 'zustand'],
+    },
+    server: {
+      port,
+      proxy: {
+        '/api': {
+          target: apiProxyTarget,
+          changeOrigin: true,
+        },
       },
     },
-  },
+    test: {
+      globals: true,
+      environment: 'jsdom',
+      setupFiles: './src/test/setup.ts',
+      include: ['src/**/__tests__/**/*.{test,spec}.{ts,tsx}'],
+      exclude: ['client/**', 'node_modules/**', 'dist/**'],
+      coverage: {
+        provider: 'v8',
+        reporter: ['text', 'json', 'html'],
+        include: ['src/**'],
+        exclude: [
+          'client/**',
+          'src/**/__tests__/**',
+          'src/test/**',
+          'src/types/**',
+          '**/*.d.ts',
+          '**/*.css',
+        ],
+        thresholds: {
+          lines: 100,
+          functions: 100,
+          branches: 100,
+          statements: 100,
+        },
+      },
+    },
+  };
 });

@@ -52,14 +52,25 @@ npm --prefix client install
 npm install
 ```
 
-### 2. Run the Development Server
+### 2. Configure Environment Variables
+Copy the sample environment file to `.env`:
+```bash
+cp .env.sample .env
+```
+
+| Variable | Default Value | Description |
+| :--- | :--- | :--- |
+| `VITE_PORT` | `5173` | Vite development server port. |
+| `VITE_API_PROXY_TARGET` | `http://localhost:8000` | Backend API target for Vite's `/api` reverse proxy. |
+
+### 3. Run the Development Server
 ```bash
 npm run dev
 ```
 Vite will start the dev server at `http://localhost:5173`.
-All requests to `/api/*` are configured in `vite.config.ts` to automatically proxy to `http://localhost:8000`.
+All requests to `/api/*` are configured in `vite.config.ts` to automatically proxy to `VITE_API_PROXY_TARGET` (`http://localhost:8000`).
 
-### 3. Production Build
+### 4. Production Build
 ```bash
 npm run build
 ```
