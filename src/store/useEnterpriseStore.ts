@@ -1,0 +1,330 @@
+/**
+ * Enterprise Zustand store managing auth session, RBAC, charts repository, and concurrency.
+ * Adheres strictly to Rule 4 (cognitive complexity < 15 per function).
+ */
+
+import { create } from 'zustand';
+import type {
+  AuthSessionState,
+  ChartAssignmentItem,
+  ChartPermission,
+  ChartSummaryItem,
+  EnterpriseUser,
+  MagicLinkExchangeResponse,
+  MagicLinkRequestResponse,
+  TotpSetupResponse,
+  TotpVerifyResponse,
+} from '../types/enterprise';
+import * as enterpriseApi from '../services/enterpriseApi';
+
+export interface EnterpriseState {
+  // State
+  sessionState: AuthSessionState;
+  currentUser: EnterpriseUser | null;
+  users: EnterpriseUser[];
+  charts: ChartSummaryItem[];
+  activeChartId: string | null;
+  activeVersion: number | null;
+  activePermission: ChartPermission | null;
+  isLoading: boolean;
+  error: string | null;
+
+  // Actions
+  checkSession: () => Promise<void>;
+  requestMagicLink: (email: string) => Promise<MagicLinkRequestResponse>;
+  exchangeMagicLink: (token: string) => Promise<MagicLinkExchangeResponse>;
+  setupTotp: () => Promise<TotpSetupResponse>;
+  verifyTotp: (code: string) => Promise<TotpVerifyResponse>;
+  logout: () => Promise<void>;
+
+  fetchUsers: () => Promise<void>;
+  inviteUser: (email: string, role?: 'admin' | 'user') => Promise<EnterpriseUser>;
+  updateUser: (
+    userId: string,
+    data: { status?: 'active' | 'suspended'; role?: 'admin' | 'user' }
+  ) => Promise<EnterpriseUser>;
+
+  fetchCharts: () => Promise<void>;
+  createChart: (data: any) => Promise<{ id: string; version: number }>;
+  openChart: (chartId: string) => Promise<any>;
+  saveActiveChart: (chartData: any) => Promise<void>;
+  updateAssignments: (chartId: string, assignments: ChartAssignmentItem[]) => Promise<void>;
+  deleteChart: (chartId: string) => Promise<void>;
+
+  clearError: () => void;
+  setActiveChart: (
+    chartId: string | null,
+    version: number | null,
+    permission: ChartPermission | null
+  ) => void;
+  reset: () => void;
+}
+
+const initialState = {
+  sessionState: 'unauthenticated' as AuthSessionState,
+  currentUser: null as EnterpriseUser | null,
+  users: [] as EnterpriseUser[],
+  charts: [] as ChartSummaryItem[],
+  activeChartId: null as string | null,
+  activeVersion: null as number | null,
+  activePermission: null as ChartPermission | null,
+  isLoading: false,
+  error: null as string | null,
+};
+
+function extractErrorMessage(err: unknown, fallback: string): string {
+  if (err && typeof err === 'object') {
+    const apiErr = err as { detail?: string; message?: string };
+    return apiErr.detail || apiErr.message || fallback;
+  }
+  return fallback;
+}
+
+export const useEnterpriseStore = create<EnterpriseState>((set, get) => ({
+  ...initialState,
+
+  clearError: () => set({ error: null }),
+
+  setActiveChart: (chartId, version, permission) =>
+    set({
+      activeChartId: chartId,
+      activeVersion: version,
+      activePermission: permission,
+    }),
+
+  reset: () => set({ ...initialState }),
+
+  checkSession: async () => {
+    set({ isLoading: true, error: null });
+    try {
+      const user = await enterpriseApi.getMe();
+      set({
+        currentUser: user,
+        sessionState: 'aal2_authenticated',
+        isLoading: false,
+      });
+    } catch {
+      set({
+        currentUser: null,
+        sessionState: 'unauthenticated',
+        isLoading: false,
+      });
+    }
+  },
+
+  requestMagicLink: async (email: string) => {
+    set({ isLoading: true, error: null });
+    try {
+      const res = await enterpriseApi.requestMagicLink(email);
+      set({ isLoading: false });
+      return res;
+    } catch (err) {
+      const message = extractErrorMessage(err, 'Failed to request magic link');
+      set({ error: message, isLoading: false });
+      throw err;
+    }
+  },
+
+  exchangeMagicLink: async (token: string) => {
+    set({ isLoading: true, error: null });
+    try {
+      const res = await enterpriseApi.exchangeMagicLink(token);
+      set({
+        sessionState: 'aal1_mfa_required',
+        isLoading: false,
+      });
+      return res;
+    } catch (err) {
+      const message = extractErrorMessage(err, 'Failed to exchange magic link');
+      set({ error: message, isLoading: false });
+      throw err;
+    }
+  },
+
+  setupTotp: async () => {
+    set({ isLoading: true, error: null });
+    try {
+      const res = await enterpriseApi.setupTotp();
+      set({ isLoading: false });
+      return res;
+    } catch (err) {
+      const message = extractErrorMessage(err, 'Failed to setup TOTP');
+      set({ error: message, isLoading: false });
+      throw err;
+    }
+  },
+
+  verifyTotp: async (code: string) => {
+    set({ isLoading: true, error: null });
+    try {
+      const res = await enterpriseApi.verifyTotp(code);
+      const user = await enterpriseApi.getMe();
+      set({
+        sessionState: 'aal2_authenticated',
+        currentUser: user,
+        isLoading: false,
+      });
+      return res;
+    } catch (err) {
+      const message = extractErrorMessage(err, 'Invalid verification code');
+      set({ error: message, isLoading: false });
+      throw err;
+    }
+  },
+
+  logout: async () => {
+    set({ isLoading: true });
+    try {
+      await enterpriseApi.logout();
+    } finally {
+      set({ ...initialState });
+    }
+  },
+
+  fetchUsers: async () => {
+    set({ isLoading: true, error: null });
+    try {
+      const res = await enterpriseApi.listUsers();
+      set({ users: res.users, isLoading: false });
+    } catch (err) {
+      const message = extractErrorMessage(err, 'Failed to fetch users');
+      set({ error: message, isLoading: false });
+      throw err;
+    }
+  },
+
+  inviteUser: async (email: string, role: 'admin' | 'user' = 'user') => {
+    set({ isLoading: true, error: null });
+    try {
+      const newUser = await enterpriseApi.inviteUser(email, role);
+      set((state) => ({
+        users: [...state.users, newUser],
+        isLoading: false,
+      }));
+      return newUser;
+    } catch (err) {
+      const message = extractErrorMessage(err, 'Failed to invite user');
+      set({ error: message, isLoading: false });
+      throw err;
+    }
+  },
+
+  updateUser: async (userId, data) => {
+    set({ isLoading: true, error: null });
+    try {
+      const updated = await enterpriseApi.updateUser(userId, data);
+      set((state) => ({
+        users: state.users.map((u) => (u.id === userId ? { ...u, ...updated } : u)),
+        isLoading: false,
+      }));
+      return updated;
+    } catch (err) {
+      const message = extractErrorMessage(err, 'Failed to update user');
+      set({ error: message, isLoading: false });
+      throw err;
+    }
+  },
+
+  fetchCharts: async () => {
+    set({ isLoading: true, error: null });
+    try {
+      const charts = await enterpriseApi.listCharts();
+      set({ charts, isLoading: false });
+    } catch (err) {
+      const message = extractErrorMessage(err, 'Failed to fetch charts');
+      set({ error: message, isLoading: false });
+      throw err;
+    }
+  },
+
+  createChart: async (data: any) => {
+    set({ isLoading: true, error: null });
+    try {
+      const res = await enterpriseApi.createChart(data);
+      const charts = await enterpriseApi.listCharts();
+      set({ charts, isLoading: false });
+      return res;
+    } catch (err) {
+      const message = extractErrorMessage(err, 'Failed to create chart');
+      set({ error: message, isLoading: false });
+      throw err;
+    }
+  },
+
+  openChart: async (chartId: string) => {
+    set({ isLoading: true, error: null });
+    try {
+      const data = await enterpriseApi.getChart(chartId);
+      set({
+        activeChartId: data.id,
+        activeVersion: data.version,
+        activePermission: data.permission || 'READ_ONLY',
+        isLoading: false,
+      });
+      return data;
+    } catch (err) {
+      const message = extractErrorMessage(err, 'Failed to open chart');
+      set({ error: message, isLoading: false });
+      throw err;
+    }
+  },
+
+  saveActiveChart: async (chartData: any) => {
+    const { activeChartId, activeVersion } = get();
+    if (!activeChartId || activeVersion === null) {
+      throw new Error('No active chart loaded');
+    }
+
+    set({ isLoading: true, error: null });
+    try {
+      const res = await enterpriseApi.updateChart(activeChartId, activeVersion, chartData);
+      set({
+        activeVersion: res.version,
+        isLoading: false,
+      });
+    } catch (err) {
+      const isConflict =
+        (err as any)?.status === 409 ||
+        (err as any)?.message?.includes?.('CONFLICT') ||
+        (err as any)?.detail?.includes?.('CONFLICT');
+      const message = isConflict
+        ? `VERSION_CONFLICT: ${extractErrorMessage(err, 'Chart was modified by another user.')}`
+        : extractErrorMessage(err, 'Failed to save chart');
+      set({ error: message, isLoading: false });
+      throw err;
+    }
+  },
+
+  updateAssignments: async (chartId: string, assignments: ChartAssignmentItem[]) => {
+    set({ isLoading: true, error: null });
+    try {
+      await enterpriseApi.updateAssignments(chartId, assignments);
+      set({ isLoading: false });
+    } catch (err) {
+      const message = extractErrorMessage(err, 'Failed to update assignments');
+      set({ error: message, isLoading: false });
+      throw err;
+    }
+  },
+
+  deleteChart: async (chartId: string) => {
+    set({ isLoading: true, error: null });
+    try {
+      await enterpriseApi.deleteChart(chartId);
+      set((state) => {
+        const isActive = state.activeChartId === chartId;
+        return {
+          charts: state.charts.filter((c) => c.id !== chartId),
+          activeChartId: isActive ? null : state.activeChartId,
+          activeVersion: isActive ? null : state.activeVersion,
+          activePermission: isActive ? null : state.activePermission,
+          isLoading: false,
+        };
+      });
+    } catch (err) {
+      const message = extractErrorMessage(err, 'Failed to delete chart');
+      set({ error: message, isLoading: false });
+      throw err;
+    }
+  },
+}));
