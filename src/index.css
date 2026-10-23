@@ -10,8 +10,15 @@
   --color-trust-600: #0284c7;
   --color-trust-700: #0369a1;
   --color-trust-gold: #d97706;
-  --color-trust-navy: #0f172a;
+  --color-trust-navy: #07090e;
   --color-trust-teal: #0d9488;
+  --color-chancery-bg: #07090e;
+  --color-chancery-surface: #0c1017;
+  --color-chancery-card: #101622;
+  --color-chancery-border: #1e2638;
+  --color-chancery-border-strong: #2d374d;
+  --color-chancery-gold: #d97706;
+  --color-chancery-gold-light: #f59e0b;
 }
 
 html, body, #root {
@@ -20,6 +27,8 @@ html, body, #root {
   margin: 0;
   padding: 0;
   overflow: hidden;
+  background-color: #07090e;
+  color: #f8fafc;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -32,10 +41,15 @@ html, body, #root {
   font-feature-settings: "tnum" 1, "lnum" 1;
 }
 
-/* Bespoke subtle selection styling per craft floor */
+/* Chancery heading with authoritative institutional letterspacing */
+.font-chancery {
+  letter-spacing: -0.015em;
+}
+
+/* Bespoke Sovereign selection styling per craft floor */
 ::selection {
-  background-color: #0284c7;
-  color: #ffffff;
+  background-color: #d97706;
+  color: #07090e;
 }
 
 /* Refined custom scrollbars */
@@ -44,12 +58,26 @@ html, body, #root {
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: transparent;
+  background: #07090e;
 }
 ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
-  border-radius: 3px;
+  background: #1e2638;
+  border-radius: 2px;
+  border: 1px solid #121824;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+  background: #d97706;
 }
+
+/* Sovereign Seal Medallion */
+.chancery-seal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: 1px solid #d97706;
+  background: radial-gradient(circle at center, #1f1609 0%, #0c1017 100%);
+  color: #f59e0b;
+  box-shadow: 0 0 0 1px rgba(217, 119, 6, 0.2);
+}
+

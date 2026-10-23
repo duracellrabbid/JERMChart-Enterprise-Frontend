@@ -7,6 +7,7 @@ import React, { useState, useEffect } from 'react';
 import { X, ShieldCheck } from 'lucide-react';
 import type { ChartSummaryItem, ChartPermission, ChartAssignmentItem, EnterpriseUser } from '../../types/enterprise';
 import { useEnterpriseStore } from '../../store/useEnterpriseStore';
+import { useAccessibleModal } from '../common/useAccessibleModal';
 
 export interface ManageChartAccessModalProps {
   chart: ChartSummaryItem | null;
@@ -30,24 +31,24 @@ const UserAssignmentRow: React.FC<UserAssignmentRowProps> = ({
   onPermissionChange,
 }) => {
   return (
-    <tr className="border-b border-slate-700/50 hover:bg-slate-800/50 transition">
+    <tr className="border-b border-[#1e2638] hover:bg-[#101622] transition">
       <td className="px-4 py-3">
         <label className="flex items-center gap-2 cursor-pointer">
           <input
             type="checkbox"
             checked={isAssigned}
             onChange={() => onToggleAssigned(user.id)}
-            className="rounded border-slate-600 bg-slate-700 text-sky-500 focus:ring-sky-400"
+            className="rounded-sm border-[#1e2638] bg-[#07090e] text-amber-500 focus:ring-amber-400"
           />
           <span className="text-sm font-medium text-slate-200">{user.email}</span>
         </label>
       </td>
       <td className="px-4 py-3">
         <span
-          className={`inline-block px-2 py-0.5 text-xs rounded-full font-medium ${
+          className={`inline-block px-2 py-0.5 text-xs rounded-sm font-medium ${
             user.role === 'admin'
-              ? 'bg-purple-900/40 text-purple-300 border border-purple-700/50'
-              : 'bg-slate-700 text-slate-300'
+              ? 'bg-amber-950/60 text-amber-300 border border-amber-700/60'
+              : 'bg-[#101622] text-slate-300 border border-[#1e2638]'
           }`}
         >
           {user.role === 'admin' ? 'Admin' : 'User'}
@@ -58,10 +59,10 @@ const UserAssignmentRow: React.FC<UserAssignmentRowProps> = ({
           value={permission}
           disabled={!isAssigned}
           onChange={(e) => onPermissionChange(user.id, e.target.value as ChartPermission)}
-          className={`text-xs px-2 py-1 rounded border bg-slate-800 focus:outline-none focus:ring-1 focus:ring-sky-400 ${
+          className={`text-xs px-2 py-1 rounded-sm border bg-[#07090e] focus:outline-none focus:ring-1 focus:ring-amber-400 ${
             isAssigned
-              ? 'text-slate-100 border-slate-600'
-              : 'text-slate-500 border-slate-700 cursor-not-allowed opacity-60'
+              ? 'text-slate-100 border-[#1e2638]'
+              : 'text-slate-500 border-[#1e2638] cursor-not-allowed opacity-50'
           }`}
         >
           <option value="READ_WRITE">Read/Write</option>
@@ -77,6 +78,7 @@ export const ManageChartAccessModal: React.FC<ManageChartAccessModalProps> = ({
   isOpen,
   onClose,
 }) => {
+  const { modalRef } = useAccessibleModal({ isOpen, onClose });
   const users = useEnterpriseStore((state) => state.users);
   const updateAssignments = useEnterpriseStore((state) => state.updateAssignments);
 
@@ -148,17 +150,25 @@ export const ManageChartAccessModal: React.FC<ManageChartAccessModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
-      <div className="bg-slate-900 border border-slate-700 rounded-xl shadow-2xl w-full max-w-xl overflow-hidden flex flex-col max-h-[85vh]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xs p-4">
+      <div
+        ref={modalRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="manage-access-title"
+        className="bg-[#0c1017] border border-[#1e2638] rounded-sm shadow-2xl w-full max-w-xl overflow-hidden flex flex-col max-h-[85vh]"
+      >
         {/* Modal Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-[#1e2638]">
           <div className="flex items-center gap-2">
-            <ShieldCheck className="w-5 h-5 text-sky-400" />
-            <h2 className="text-base font-semibold text-slate-100">Manage Chart Access</h2>
+            <ShieldCheck className="w-5 h-5 text-amber-500" />
+            <h2 id="manage-access-title" className="font-chancery text-base font-semibold text-slate-100">
+              Manage Chart Access
+            </h2>
           </div>
           <button
             onClick={onClose}
-            className="p-1 rounded text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer"
+            className="p-1 rounded text-slate-400 hover:text-white hover:bg-[#151d2d] transition cursor-pointer"
             aria-label="Close modal"
           >
             <X className="w-5 h-5" />
@@ -169,13 +179,13 @@ export const ManageChartAccessModal: React.FC<ManageChartAccessModalProps> = ({
         <div className="p-6 overflow-y-auto flex-1">
           <div className="mb-4">
             <span className="text-xs uppercase tracking-wider text-slate-400 font-medium">Chart</span>
-            <p className="text-sm font-semibold text-sky-300">{chart.chartTitle}</p>
+            <p className="font-chancery text-sm font-semibold text-amber-300">{chart.chartTitle}</p>
           </div>
 
-          <div className="border border-slate-700 rounded-lg overflow-hidden bg-slate-950/50">
+          <div className="border border-[#1e2638] rounded-sm overflow-hidden bg-[#07090e]">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="bg-slate-800/60 border-b border-slate-700 text-slate-400 text-xs font-semibold uppercase tracking-wider">
+                <tr className="bg-[#0a0d14] border-b border-[#1e2638] text-slate-400 text-xs font-semibold uppercase tracking-wider">
                   <th className="px-4 py-2.5">User</th>
                   <th className="px-4 py-2.5">Org Role</th>
                   <th className="px-4 py-2.5 text-right">Access Permission</th>
@@ -201,11 +211,11 @@ export const ManageChartAccessModal: React.FC<ManageChartAccessModalProps> = ({
         </div>
 
         {/* Modal Footer */}
-        <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-slate-800 bg-slate-900/80">
+        <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-[#1e2638] bg-[#0c1017]">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-800 rounded-md transition cursor-pointer"
+            className="px-4 py-2 text-xs font-medium text-slate-300 hover:text-white hover:bg-[#151d2d] rounded-sm transition cursor-pointer"
           >
             Cancel
           </button>
@@ -213,7 +223,7 @@ export const ManageChartAccessModal: React.FC<ManageChartAccessModalProps> = ({
             type="button"
             disabled={isSubmitting}
             onClick={handleSave}
-            className="px-4 py-2 text-xs font-semibold text-white bg-sky-600 hover:bg-sky-500 disabled:opacity-50 rounded-md shadow transition cursor-pointer"
+            className="px-4 py-2 text-xs font-semibold text-[#07090e] bg-amber-600 hover:bg-amber-500 disabled:opacity-50 rounded-sm shadow-sm transition cursor-pointer border border-amber-500/80"
           >
             {isSubmitting ? 'Saving...' : 'Save Access Permissions'}
           </button>

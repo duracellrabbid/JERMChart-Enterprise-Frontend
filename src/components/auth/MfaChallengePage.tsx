@@ -54,7 +54,7 @@ export const TotpEnrollmentView: React.FC<TotpEnrollmentViewProps> = ({
       </div>
 
       {setupData && (
-        <div className="rounded-lg border border-slate-700 bg-slate-950/60 p-3.5 space-y-2">
+        <div className="rounded-sm border border-[#1e2638] bg-[#07090e] p-3.5 space-y-2">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
               Manual Setup Secret
@@ -62,13 +62,13 @@ export const TotpEnrollmentView: React.FC<TotpEnrollmentViewProps> = ({
             <button
               type="button"
               onClick={() => handleCopy(setupData.secret)}
-              className="inline-flex items-center gap-1 text-[11px] font-medium text-indigo-400 hover:text-indigo-300"
+              className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-400 hover:text-amber-300 cursor-pointer"
             >
               {copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
               {copied ? 'Copied' : 'Copy Key'}
             </button>
           </div>
-          <div className="rounded bg-slate-900 px-3 py-2 text-center font-mono text-sm tracking-widest text-indigo-300 border border-slate-800 select-all">
+          <div className="rounded-sm bg-[#0c1017] px-3 py-2 text-center font-mono text-sm tracking-widest text-amber-300 border border-[#1e2638] select-all">
             {setupData.secret}
           </div>
         </div>
@@ -93,12 +93,12 @@ export const TotpEnrollmentView: React.FC<TotpEnrollmentViewProps> = ({
               }
             }}
             placeholder="000000"
-            className="w-full rounded-md border border-slate-700 bg-slate-950/80 py-2.5 px-3 text-center font-mono text-lg tracking-widest text-slate-100 placeholder-slate-600 shadow-sm transition focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 disabled:opacity-50"
+            className="w-full rounded-sm border border-[#1e2638] bg-[#07090e] py-2.5 px-3 text-center font-mono text-lg tracking-widest text-slate-100 placeholder-slate-600 shadow-sm transition focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500/50 disabled:opacity-50"
           />
         </div>
 
         {activeError && (
-          <div role="alert" className="rounded border border-rose-800/80 bg-rose-950/40 p-2.5 text-xs text-rose-300">
+          <div role="alert" className="rounded-sm border border-rose-800/80 bg-rose-950/40 p-2.5 text-xs text-rose-300">
             {activeError}
           </div>
         )}
@@ -106,7 +106,7 @@ export const TotpEnrollmentView: React.FC<TotpEnrollmentViewProps> = ({
         <button
           type="submit"
           disabled={isLoading || !setupData}
-          className="flex w-full items-center justify-center gap-2 rounded-md bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 focus:ring-offset-slate-900 disabled:cursor-not-allowed disabled:opacity-50"
+          className="flex w-full items-center justify-center gap-2 rounded-sm bg-amber-600 px-4 py-2.5 text-sm font-semibold text-[#07090e] shadow-sm transition hover:bg-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:ring-offset-2 focus:ring-offset-[#0c1017] disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
         >
           {isLoading ? 'Verifying...' : 'Verify & Complete Enrollment'}
           {!isLoading && <ArrowRight className="h-4 w-4" />}
@@ -127,34 +127,34 @@ export const BackupCodesRevealCard: React.FC<BackupCodesRevealCardProps> = ({
 }) => (
   <div className="space-y-5">
     <div className="text-center space-y-1.5">
-      <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-amber-950/60 text-amber-400 border border-amber-800">
+      <div className="chancery-seal mx-auto h-12 w-12 text-amber-500">
         <ShieldAlert className="h-6 w-6" />
       </div>
-      <h2 className="text-lg font-bold text-slate-100">Save Your Emergency Backup Codes</h2>
+      <h2 className="text-lg font-bold text-slate-100 font-chancery">Save Your Emergency Backup Codes</h2>
       <p className="text-xs text-slate-400 leading-relaxed">
         These single-use emergency backup codes are your only recovery path if you lose access to your authenticator application. Store them securely.
       </p>
     </div>
 
-    <div className="rounded-lg border border-amber-700/60 bg-slate-950/80 p-4 space-y-2">
+    <div className="rounded-sm border border-amber-800/60 bg-[#07090e] p-4 space-y-2">
       {backupCodes.map((code) => (
         <div
           key={code}
-          className="rounded border border-slate-800 bg-slate-900 py-2 px-3 text-center font-mono text-sm tracking-wider text-amber-300 font-bold select-all"
+          className="rounded-sm border border-[#1e2638] bg-[#0c1017] py-2 px-3 text-center font-mono text-sm tracking-wider text-amber-300 font-bold select-all"
         >
           {code}
         </div>
       ))}
     </div>
 
-    <div className="rounded border border-slate-800 bg-slate-950/50 p-3 text-[11px] text-slate-400 leading-relaxed">
-      <strong>Important:</strong> JERMChart Enterprise support cannot recover 2FA credentials or override tenant keys. You must store these backup codes now.
+    <div className="rounded-sm border border-[#1e2638] bg-[#07090e]/60 p-3 text-[11px] text-slate-400 leading-relaxed">
+      <strong className="text-amber-400">Important:</strong> JERMChart Enterprise support cannot recover 2FA credentials or override tenant keys. You must store these backup codes now.
     </div>
 
     <button
       type="button"
       onClick={onAcknowledge}
-      className="flex w-full items-center justify-center gap-2 rounded-md bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 focus:ring-offset-slate-900"
+      className="flex w-full items-center justify-center gap-2 rounded-sm bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 focus:ring-offset-[#0c1017] cursor-pointer"
     >
       <CheckCircle2 className="h-4 w-4" />
       I Have Saved These Codes
@@ -239,12 +239,12 @@ export const TotpVerifyForm: React.FC<TotpVerifyFormProps> = ({
               }
             }}
             placeholder={isBackupMode ? 'XXXX-XXXX-XXXX' : '000000'}
-            className="w-full rounded-md border border-slate-700 bg-slate-950/80 py-2.5 px-3 text-center font-mono text-base tracking-widest text-slate-100 placeholder-slate-600 shadow-sm transition focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 disabled:opacity-50"
+            className="w-full rounded-sm border border-[#1e2638] bg-[#07090e] py-2.5 px-3 text-center font-mono text-base tracking-widest text-slate-100 placeholder-slate-600 shadow-sm transition focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500/50 disabled:opacity-50"
           />
         </div>
 
         {activeError && (
-          <div role="alert" className="rounded border border-rose-800/80 bg-rose-950/40 p-2.5 text-xs text-rose-300">
+          <div role="alert" className="rounded-sm border border-rose-800/80 bg-rose-950/40 p-2.5 text-xs text-rose-300">
             {activeError}
           </div>
         )}
@@ -252,7 +252,7 @@ export const TotpVerifyForm: React.FC<TotpVerifyFormProps> = ({
         <button
           type="submit"
           disabled={isLoading}
-          className="flex w-full items-center justify-center gap-2 rounded-md bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 focus:ring-offset-slate-900 disabled:cursor-not-allowed disabled:opacity-50"
+          className="flex w-full items-center justify-center gap-2 rounded-sm bg-amber-600 px-4 py-2.5 text-sm font-semibold text-[#07090e] shadow-sm transition hover:bg-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:ring-offset-2 focus:ring-offset-[#0c1017] disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
         >
           {submitLabel}
           {!isLoading && <ArrowRight className="h-4 w-4" />}
@@ -266,7 +266,7 @@ export const TotpVerifyForm: React.FC<TotpVerifyFormProps> = ({
               setCode('');
               setValidationError(null);
             }}
-            className="text-xs text-indigo-400 hover:text-indigo-300 transition hover:underline"
+            className="text-xs text-amber-400 hover:text-amber-300 transition hover:underline cursor-pointer"
           >
             {isBackupMode ? 'Use authenticator app' : 'Use a single-use backup code'}
           </button>
@@ -375,23 +375,23 @@ export const MfaChallengePage: React.FC<MfaChallengePageProps> = ({
   };
 
   return (
-    <div className="flex min-h-screen w-full items-center justify-center bg-slate-950 px-4 py-12 text-slate-100">
-      <div className="w-full max-w-md rounded-xl border border-slate-800 bg-slate-900/90 p-8 shadow-2xl backdrop-blur">
+    <div className="flex min-h-screen w-full items-center justify-center bg-[#07090e] px-4 py-12 text-slate-100">
+      <div className="w-full max-w-md rounded-sm border border-[#1e2638] bg-[#0c1017] p-8 shadow-2xl">
         <div className="mb-6 flex flex-col items-center text-center">
-          <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-indigo-600/20 text-indigo-400 border border-indigo-500/30">
-            <KeyRound className="h-7 w-7" />
+          <div className="chancery-seal mb-3.5 h-12 w-12 text-amber-500">
+            <KeyRound className="h-6 w-6" />
           </div>
-          <h1 className="text-xl font-bold tracking-tight text-slate-100">Security Gate</h1>
+          <h1 className="font-chancery text-xl font-bold tracking-tight text-slate-100">Security Gate</h1>
           <p className="mt-1 text-xs text-slate-400">Mandatory AAL2 Fiduciary Protection</p>
         </div>
 
         {renderView()}
 
-        <div className="mt-6 border-t border-slate-800/80 pt-4 text-center">
+        <div className="mt-6 border-t border-[#1e2638] pt-4 text-center">
           <button
             type="button"
             onClick={handleSignOut}
-            className="inline-flex items-center gap-1.5 text-xs text-slate-400 transition hover:text-slate-200"
+            className="inline-flex items-center gap-1.5 text-xs text-slate-400 transition hover:text-slate-200 cursor-pointer"
           >
             <LogOut className="h-3.5 w-3.5" />
             Sign Out / Return to Login

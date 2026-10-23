@@ -43,10 +43,10 @@ export const App: React.FC = () => {
   }
 
   return (
-    <div className="flex h-screen w-screen items-center justify-center bg-slate-950 text-slate-100">
-      <div className="flex items-center gap-3">
-        <div className="w-6 h-6 border-2 border-sky-400 border-t-transparent rounded-full animate-spin" />
-        <span className="text-sm font-medium">Verifying Enterprise Session...</span>
+    <div className="flex h-screen w-screen items-center justify-center bg-[#07090e] text-slate-100">
+      <div className="flex items-center gap-3 px-5 py-3 rounded border border-[#1e2638] bg-[#0c1017] shadow-xl">
+        <div className="w-5 h-5 border-2 border-amber-500 border-t-transparent rounded-full animate-spin" />
+        <span className="text-xs font-medium tracking-wide text-slate-200">Verifying Enterprise Session...</span>
       </div>
     </div>
   );

@@ -61,13 +61,13 @@ export const EmailRequestForm: React.FC<EmailRequestFormProps> = ({
               }
             }}
             placeholder="officer@fiduciarytrust.com"
-            className="w-full rounded-md border border-slate-700 bg-slate-950/80 py-2.5 pl-9 pr-3 text-sm text-slate-100 placeholder-slate-500 shadow-sm transition focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 disabled:opacity-50"
+            className="w-full rounded-sm border border-[#1e2638] bg-[#07090e] py-2.5 pl-9 pr-3 text-sm text-slate-100 placeholder-slate-500 shadow-sm transition focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500/50 disabled:opacity-50"
           />
         </div>
       </div>
 
       {activeError && (
-        <div role="alert" className="rounded border border-rose-800/80 bg-rose-950/40 p-2.5 text-xs text-rose-300">
+        <div role="alert" className="rounded-sm border border-rose-800/80 bg-rose-950/40 p-2.5 text-xs text-rose-300">
           {activeError}
         </div>
       )}
@@ -75,7 +75,7 @@ export const EmailRequestForm: React.FC<EmailRequestFormProps> = ({
       <button
         type="submit"
         disabled={isLoading}
-        className="flex w-full items-center justify-center gap-2 rounded-md bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 focus:ring-offset-slate-900 disabled:cursor-not-allowed disabled:opacity-50"
+        className="flex w-full items-center justify-center gap-2 rounded-sm bg-amber-600 px-4 py-2.5 text-sm font-semibold text-[#07090e] shadow-sm transition hover:bg-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:ring-offset-2 focus:ring-offset-[#0c1017] disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
       >
         {isLoading ? 'Sending Link...' : 'Send Sign-In Link'}
         {!isLoading && <ArrowRight className="h-4 w-4" />}
@@ -90,7 +90,7 @@ interface MagicLinkSentCardProps {
 
 export const MagicLinkSentCard: React.FC<MagicLinkSentCardProps> = ({ onBack }) => (
   <div className="space-y-4 text-center">
-    <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-950/60 text-emerald-400 border border-emerald-800">
+    <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-sm bg-[#101912] text-emerald-400 border border-emerald-800/80">
       <CheckCircle2 className="h-6 w-6" />
     </div>
     <div className="space-y-1.5">
@@ -103,7 +103,7 @@ export const MagicLinkSentCard: React.FC<MagicLinkSentCardProps> = ({ onBack }) 
       <button
         type="button"
         onClick={onBack}
-        className="text-xs font-medium text-indigo-400 transition hover:text-indigo-300 hover:underline"
+        className="text-xs font-medium text-amber-400 transition hover:text-amber-300 hover:underline cursor-pointer"
       >
         Use a different email
       </button>
@@ -125,18 +125,18 @@ export const ConfirmMagicLinkCard: React.FC<ConfirmMagicLinkCardProps> = ({
   onCancel,
 }) => (
   <div className="space-y-4 text-center">
-    <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-indigo-950/60 text-indigo-400 border border-indigo-800">
+    <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-sm bg-[#1a140b] text-amber-400 border border-amber-800/80">
       <Lock className="h-6 w-6" />
     </div>
     <div className="space-y-1.5">
-      <h3 className="text-base font-semibold text-slate-100">Confirm Enterprise Sign In</h3>
+      <h3 className="text-base font-semibold text-slate-100 font-chancery">Confirm Enterprise Sign In</h3>
       <p className="text-xs leading-relaxed text-slate-400">
         Secure authentication link received. To prevent automated email scanners from prematurely consuming your session token, click below to confirm.
       </p>
     </div>
 
     {errorMessage && (
-      <div role="alert" className="rounded border border-rose-800/80 bg-rose-950/40 p-2.5 text-xs text-rose-300 text-left">
+      <div role="alert" className="rounded-sm border border-rose-800/80 bg-rose-950/40 p-2.5 text-xs text-rose-300 text-left">
         {errorMessage}
       </div>
     )}
@@ -146,7 +146,7 @@ export const ConfirmMagicLinkCard: React.FC<ConfirmMagicLinkCardProps> = ({
         type="button"
         disabled={isLoading}
         onClick={onConfirm}
-        className="flex w-full items-center justify-center gap-2 rounded-md bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 focus:ring-offset-slate-900 disabled:cursor-not-allowed disabled:opacity-50"
+        className="flex w-full items-center justify-center gap-2 rounded-sm bg-amber-600 px-4 py-2.5 text-sm font-semibold text-[#07090e] shadow-sm transition hover:bg-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:ring-offset-2 focus:ring-offset-[#0c1017] disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
       >
         {isLoading ? 'Exchanging Credentials...' : 'Confirm Sign In'}
         {!isLoading && <ArrowRight className="h-4 w-4" />}
@@ -154,7 +154,7 @@ export const ConfirmMagicLinkCard: React.FC<ConfirmMagicLinkCardProps> = ({
       <button
         type="button"
         onClick={onCancel}
-        className="w-full text-xs text-slate-400 transition hover:text-slate-200 py-1"
+        className="w-full text-xs text-slate-400 transition hover:text-slate-200 py-1 cursor-pointer"
       >
         Return to Login
       </button>
@@ -228,13 +228,13 @@ export const LoginPage: React.FC<LoginPageProps> = ({ initialToken, onSuccess })
   };
 
   return (
-    <div className="flex min-h-screen w-full items-center justify-center bg-slate-950 px-4 py-12 text-slate-100">
-      <div className="w-full max-w-md rounded-xl border border-slate-800 bg-slate-900/90 p-8 shadow-2xl backdrop-blur">
+    <div className="flex min-h-screen w-full items-center justify-center bg-[#07090e] px-4 py-12 text-slate-100">
+      <div className="w-full max-w-md rounded-sm border border-[#1e2638] bg-[#0c1017] p-8 shadow-2xl">
         <div className="mb-8 flex flex-col items-center text-center">
-          <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-indigo-600/20 text-indigo-400 border border-indigo-500/30">
-            <ShieldCheck className="h-7 w-7" />
+          <div className="chancery-seal mb-3.5 h-12 w-12">
+            <ShieldCheck className="h-6 w-6 text-amber-500" />
           </div>
-          <h1 className="text-xl font-bold tracking-tight text-slate-100">JERMChart Enterprise</h1>
+          <h1 className="font-chancery text-xl font-bold tracking-tight text-slate-100">JERMChart Enterprise</h1>
           <p className="mt-1 text-xs text-slate-400">
             Fiduciary Structure Modeling & Institutional Governance
           </p>
@@ -242,8 +242,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({ initialToken, onSuccess })
 
         {renderCardBody()}
 
-        <div className="mt-8 border-t border-slate-800/80 pt-4 text-center">
-          <p className="text-[11px] text-slate-500">
+        <div className="mt-8 border-t border-[#1e2638] pt-4 text-center">
+          <p className="text-[11px] text-slate-400">
             Protected by hardware-isolated KMS & mandatory TOTP 2FA.
           </p>
         </div>
