@@ -85,6 +85,26 @@ function extractErrorMessage(err: unknown, fallback: string): string {
   return fallback;
 }
 
+function buildOptimisticChartSummary(
+  res: { id: string; version: number },
+  data: any
+): ChartSummaryItem {
+  const meta = data?.metadata || data;
+  const now = new Date().toISOString();
+  return {
+    id: res.id,
+    chartTitle: meta?.chartTitle || meta?.title || 'Untitled Chart',
+    clientReference: meta?.clientReference,
+    effectiveDate: meta?.effectiveDate || now.split('T')[0],
+    entityCount: Array.isArray(data?.entities) ? data.entities.length : 0,
+    version: res.version,
+    permission: 'READ_WRITE',
+    created_at: now,
+    updated_at: now,
+    assignments: [],
+  };
+}
+
 export const useEnterpriseStore = create<EnterpriseState>((set, get) => ({
   ...initialState,
 
@@ -256,8 +276,11 @@ export const useEnterpriseStore = create<EnterpriseState>((set, get) => ({
     set({ isLoading: true, error: null });
     try {
       const res = await enterpriseApi.createChart(data);
-      const charts = await enterpriseApi.listCharts();
-      set({ charts, isLoading: false });
+      const newSummary = buildOptimisticChartSummary(res, data);
+      set((state) => ({
+        charts: [newSummary, ...state.charts.filter((c) => c.id !== res.id)],
+        isLoading: false,
+      }));
       return res;
     } catch (err) {
       const message = extractErrorMessage(err, 'Failed to create chart');

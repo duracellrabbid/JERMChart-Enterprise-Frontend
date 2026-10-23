@@ -300,22 +300,97 @@ describe('useEnterpriseStore', () => {
       expect(useEnterpriseStore.getState().error).toBe('Unauthorized');
     });
 
-    it('createChart creates chart and prepends to charts list', async () => {
+    it('createChart creates chart and prepends to charts list without calling listCharts', async () => {
       vi.mocked(enterpriseApi.createChart).mockResolvedValueOnce({
         id: 'chart_created',
         version: 1,
-        metadata: { chartTitle: 'New Trust Chart' },
+        metadata: { chartTitle: 'New Trust Chart', clientReference: 'REF-NEW' },
       });
-      vi.mocked(enterpriseApi.listCharts).mockResolvedValueOnce([
-        { ...mockChartSummary, id: 'chart_created', chartTitle: 'New Trust Chart', version: 1 },
-      ]);
 
       const res = await useEnterpriseStore.getState().createChart({
-        chartTitle: 'New Trust Chart',
+        metadata: {
+          chartTitle: 'New Trust Chart',
+          clientReference: 'REF-NEW',
+          effectiveDate: '2026-10-21',
+        },
       });
 
       expect(res.id).toBe('chart_created');
-      expect(useEnterpriseStore.getState().charts[0].id).toBe('chart_created');
+      expect(enterpriseApi.listCharts).not.toHaveBeenCalled();
+      const state = useEnterpriseStore.getState();
+      expect(state.charts[0].id).toBe('chart_created');
+      expect(state.charts[0].chartTitle).toBe('New Trust Chart');
+      expect(state.charts[0].clientReference).toBe('REF-NEW');
+      expect(state.charts[0].effectiveDate).toBe('2026-10-21');
+      expect(state.charts[0].entityCount).toBe(0);
+      expect(state.charts[0].version).toBe(1);
+      expect(state.charts[0].permission).toBe('READ_WRITE');
+    });
+
+    it('createChart handles fallback title and entities array', async () => {
+      vi.mocked(enterpriseApi.createChart).mockResolvedValueOnce({
+        id: 'chart_2',
+        version: 2,
+        metadata: null,
+      });
+
+      await useEnterpriseStore.getState().createChart({
+        metadata: { title: 'Secondary Title' },
+        entities: [{ id: 'e1' }, { id: 'e2' }],
+      });
+
+      expect(enterpriseApi.listCharts).not.toHaveBeenCalled();
+      const chart = useEnterpriseStore.getState().charts.find((c) => c.id === 'chart_2');
+      expect(chart?.chartTitle).toBe('Secondary Title');
+      expect(chart?.entityCount).toBe(2);
+    });
+
+    it('createChart defaults to Untitled Chart when no title provided', async () => {
+      vi.mocked(enterpriseApi.createChart).mockResolvedValueOnce({
+        id: 'chart_3',
+        version: 1,
+        metadata: {},
+      });
+
+      await useEnterpriseStore.getState().createChart({});
+
+      expect(enterpriseApi.listCharts).not.toHaveBeenCalled();
+      const chart = useEnterpriseStore.getState().charts.find((c) => c.id === 'chart_3');
+      expect(chart?.chartTitle).toBe('Untitled Chart');
+    });
+
+    it('createChart replaces existing chart in list if id already exists', async () => {
+      useEnterpriseStore.setState({
+        charts: [{ ...mockChartSummary, id: 'chart_existing', chartTitle: 'Old Title' }],
+      });
+      vi.mocked(enterpriseApi.createChart).mockResolvedValueOnce({
+        id: 'chart_existing',
+        version: 2,
+        metadata: {},
+      });
+
+      await useEnterpriseStore.getState().createChart({
+        chartTitle: 'Updated Existing',
+      });
+
+      const charts = useEnterpriseStore.getState().charts;
+      expect(charts).toHaveLength(1);
+      expect(charts[0].chartTitle).toBe('Updated Existing');
+    });
+
+    it('createChart handles undefined payload', async () => {
+      vi.mocked(enterpriseApi.createChart).mockResolvedValueOnce({
+        id: 'chart_empty',
+        version: 1,
+        metadata: {},
+      });
+
+      await useEnterpriseStore.getState().createChart(undefined);
+
+      const chart = useEnterpriseStore.getState().charts.find((c) => c.id === 'chart_empty');
+      expect(chart?.chartTitle).toBe('Untitled Chart');
+      expect(chart?.clientReference).toBeUndefined();
+      expect(chart?.entityCount).toBe(0);
     });
 
     it('createChart handles rejection and sets error', async () => {
