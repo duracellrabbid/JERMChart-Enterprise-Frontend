@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { EnterpriseDashboard } from '../../../components/dashboard/EnterpriseDashboard';
 import { AdminTeamModal } from '../../../components/dashboard/AdminTeamModal';
 import { ManageChartAccessModal } from '../../../components/dashboard/ManageChartAccessModal';
@@ -418,6 +418,78 @@ describe('EnterpriseDashboard & Modals (TDD)', () => {
       await waitFor(() => {
         expect(enterpriseApi.getChart).toHaveBeenCalledWith('chart_101');
         expect(useEnterpriseStore.getState().activeChartId).toBe('chart_101');
+      });
+    });
+
+    it('allows opening a chart by clicking the table row', async () => {
+      vi.mocked(enterpriseApi.getChart).mockResolvedValueOnce({
+        id: 'chart_101',
+        version: 2,
+        permission: 'READ_WRITE',
+        chart: { metadata: { chartTitle: 'Sterling Family Dynasty Trust' }, entities: [], relationships: [] },
+      });
+
+      render(<EnterpriseDashboard />);
+
+      fireEvent.click(screen.getByText('Sterling Family Dynasty Trust'));
+
+      await waitFor(() => {
+        expect(enterpriseApi.getChart).toHaveBeenCalledWith('chart_101');
+        expect(useEnterpriseStore.getState().activeChartId).toBe('chart_101');
+      });
+    });
+
+    it('displays VaultLoadingOverlay and Decrypting button state while opening a chart', async () => {
+      let resolveOpen: (val: any) => void = () => {};
+      const pendingPromise = new Promise((resolve) => {
+        resolveOpen = resolve;
+      });
+
+      vi.mocked(enterpriseApi.getChart).mockReturnValueOnce(pendingPromise as any);
+
+      render(<EnterpriseDashboard />);
+
+      const openButton = screen.getAllByRole('button', { name: /Open Chart/i })[0];
+      fireEvent.click(openButton);
+
+      // Verify VaultLoadingOverlay is shown
+      expect(screen.getByRole('status')).toBeInTheDocument();
+      expect(screen.getByText('Accessing Fiduciary Vault')).toBeInTheDocument();
+      expect(screen.getAllByText('Sterling Family Dynasty Trust')).toHaveLength(2);
+      expect(screen.getByRole('button', { name: /Decrypting/i })).toBeInTheDocument();
+
+      // Attempting to click another chart while loading is in-flight is guarded
+      const remainingOpenButtons = screen.queryAllByRole('button', { name: /Open Chart/i });
+      if (remainingOpenButtons.length > 0) {
+        fireEvent.click(remainingOpenButtons[0]);
+      }
+      expect(enterpriseApi.getChart).toHaveBeenCalledTimes(1);
+
+      // Resolve the pending promise
+      await act(async () => {
+        resolveOpen({
+          id: 'chart_101',
+          version: 2,
+          permission: 'READ_WRITE',
+          chart: { metadata: { chartTitle: 'Sterling Family Dynasty Trust' }, entities: [], relationships: [] },
+        });
+      });
+
+      await waitFor(() => {
+        expect(screen.queryByRole('status')).not.toBeInTheDocument();
+      });
+    });
+
+    it('clears loading overlay if opening chart fails', async () => {
+      vi.mocked(enterpriseApi.getChart).mockRejectedValueOnce(new Error('Network error'));
+
+      render(<EnterpriseDashboard />);
+
+      const openButton = screen.getAllByRole('button', { name: /Open Chart/i })[0];
+      fireEvent.click(openButton);
+
+      await waitFor(() => {
+        expect(screen.queryByRole('status')).not.toBeInTheDocument();
       });
     });
   });

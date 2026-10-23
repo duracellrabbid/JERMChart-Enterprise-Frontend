@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { EnterpriseChartWorkspace } from '../../../components/editor/EnterpriseChartWorkspace';
 import { useEnterpriseStore } from '../../../store/useEnterpriseStore';
 import * as enterpriseApi from '../../../services/enterpriseApi';
@@ -109,6 +109,35 @@ describe('EnterpriseChartWorkspace (TDD)', () => {
       // Structure store settings synced
       expect(useStructureStore.getState().isReadOnly).toBe(true);
       expect(useStructureStore.getState().allowJsonBackup).toBe(false);
+    });
+
+    it('displays VaultLoadingOverlay while initial chart data is fetching', async () => {
+      let resolveChart: (val: any) => void = () => {};
+      const pendingPromise = new Promise((resolve) => {
+        resolveChart = resolve;
+      });
+      vi.mocked(enterpriseApi.getChart).mockReturnValueOnce(pendingPromise as any);
+
+      useEnterpriseStore.setState({
+        sessionState: 'aal2_authenticated',
+        currentUser: mockAdminUser,
+        activeChartId: 'chart_101',
+        activeVersion: 3,
+        activePermission: 'READ_WRITE',
+      });
+
+      render(<EnterpriseChartWorkspace />);
+
+      expect(screen.getByRole('status')).toBeInTheDocument();
+      expect(screen.getByText('Initializing structure canvas...')).toBeInTheDocument();
+
+      await act(async () => {
+        resolveChart(sampleChartPayload);
+      });
+
+      await waitFor(() => {
+        expect(screen.queryByRole('status')).not.toBeInTheDocument();
+      });
     });
 
     it('uses activeChartData directly on mount without re-fetching from API (single-fetch optimization)', async () => {

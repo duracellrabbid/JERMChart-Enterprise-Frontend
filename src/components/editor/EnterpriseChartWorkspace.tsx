@@ -6,11 +6,13 @@
  */
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { ArrowLeft, Cloud, Shield, AlertTriangle } from 'lucide-react';
+import { ArrowLeft, Shield, AlertTriangle } from 'lucide-react';
 import ClientApp from '@client/App';
 import { useStructureStore } from '@client/store/useStructureStore';
 import { useEnterpriseStore } from '../../store/useEnterpriseStore';
 import * as enterpriseApi from '../../services/enterpriseApi';
+import { useAccessibleModal } from '../common/useAccessibleModal';
+import { VaultLoadingOverlay } from '../common/VaultLoadingOverlay';
 
 interface ConflictModalProps {
   isOpen: boolean;
@@ -23,14 +25,24 @@ const ConflictModal: React.FC<ConflictModalProps> = ({
   onReloadCloud,
   onKeepLocal,
 }) => {
+  const { modalRef } = useAccessibleModal({ isOpen, onClose: onKeepLocal });
+
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
-      <div className="bg-slate-900 border border-amber-600/70 rounded-xl shadow-2xl w-full max-w-lg p-6">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xs p-4">
+      <div
+        ref={modalRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="conflict-modal-title"
+        className="bg-[#0c1017] border border-amber-700/70 rounded-sm shadow-2xl w-full max-w-lg p-6"
+      >
         <div className="flex items-center gap-3 text-amber-400 mb-3">
           <AlertTriangle className="w-6 h-6 flex-shrink-0" />
-          <h3 className="text-base font-bold text-slate-100">Version Conflict Detected</h3>
+          <h3 id="conflict-modal-title" className="font-chancery text-base font-bold text-slate-100">
+            Version Conflict Detected
+          </h3>
         </div>
 
         <p className="text-xs text-slate-300 leading-relaxed mb-4">
@@ -39,18 +51,18 @@ const ConflictModal: React.FC<ConflictModalProps> = ({
           cloud version, or keep your local state to export your work (Excel, PDF, or PowerPoint).
         </p>
 
-        <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-800">
+        <div className="flex items-center justify-end gap-3 pt-3 border-t border-[#1e2638]">
           <button
             type="button"
             onClick={onKeepLocal}
-            className="px-4 py-2 text-xs font-medium text-slate-300 hover:text-white bg-slate-800 hover:bg-slate-700 rounded transition cursor-pointer"
+            className="px-4 py-2 text-xs font-medium text-slate-300 hover:text-white bg-[#07090e] hover:bg-[#151d2d] rounded-sm border border-[#1e2638] transition cursor-pointer"
           >
             Keep Local State
           </button>
           <button
             type="button"
             onClick={onReloadCloud}
-            className="px-4 py-2 text-xs font-semibold text-white bg-sky-600 hover:bg-sky-500 rounded transition cursor-pointer"
+            className="px-4 py-2 text-xs font-semibold text-[#07090e] bg-amber-600 hover:bg-amber-500 rounded-sm transition cursor-pointer border border-amber-500/80"
           >
             Reload Cloud Version
           </button>
@@ -71,12 +83,22 @@ const UnsavedChangesModal: React.FC<UnsavedChangesModalProps> = ({
   onCancel,
   onConfirmDiscard,
 }) => {
+  const { modalRef } = useAccessibleModal({ isOpen, onClose: onCancel });
+
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
-      <div className="bg-slate-900 border border-slate-700 rounded-xl shadow-2xl w-full max-w-md p-6">
-        <h3 className="text-base font-bold text-slate-100 mb-2">Unsaved Changes</h3>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xs p-4">
+      <div
+        ref={modalRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="unsaved-changes-title"
+        className="bg-[#0c1017] border border-[#1e2638] rounded-sm shadow-2xl w-full max-w-md p-6"
+      >
+        <h3 id="unsaved-changes-title" className="font-chancery text-base font-bold text-slate-100 mb-2">
+          Unsaved Changes
+        </h3>
         <p className="text-xs text-slate-300 mb-4 leading-relaxed">
           You have unsaved changes that will be lost if you return to the dashboard.
           Are you sure you want to discard your changes?
@@ -92,7 +114,7 @@ const UnsavedChangesModal: React.FC<UnsavedChangesModalProps> = ({
           <button
             type="button"
             onClick={onConfirmDiscard}
-            className="px-4 py-2 text-xs font-semibold text-white bg-rose-600 hover:bg-rose-500 rounded transition cursor-pointer"
+            className="px-4 py-2 text-xs font-semibold text-white bg-rose-600 hover:bg-rose-500 rounded-sm transition cursor-pointer"
           >
             Discard Changes
           </button>
@@ -121,6 +143,7 @@ export const EnterpriseChartWorkspace: React.FC = () => {
 
   const [savedSnapshot, setSavedSnapshot] = useState<string>('');
   const [isSaving, setIsSaving] = useState(false);
+  const [isWorkspaceLoading, setIsWorkspaceLoading] = useState(false);
   const [showConflictModal, setShowConflictModal] = useState(false);
   const [showDiscardModal, setShowDiscardModal] = useState(false);
   const isMountedRef = useRef(false);
@@ -150,11 +173,14 @@ export const EnterpriseChartWorkspace: React.FC = () => {
   // Load structure on initial mount if active chart is present
   const loadChartData = useCallback(
     async (chartId: string) => {
+      setIsWorkspaceLoading(true);
       try {
         const data = await enterpriseApi.getChart(chartId);
         applyChartToCanvas(data.chart);
       } catch {
         // Handled by store/fallback
+      } finally {
+        setIsWorkspaceLoading(false);
       }
     },
     [applyChartToCanvas]
@@ -219,9 +245,9 @@ export const EnterpriseChartWorkspace: React.FC = () => {
   const headerLeftSlot = (
     <button
       onClick={handleBackToDashboard}
-      className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs rounded-md border border-slate-700 transition cursor-pointer"
+      className="flex items-center gap-1.5 px-3 py-1.5 bg-[#0c1017] hover:bg-[#151d2d] text-slate-200 text-xs rounded-sm border border-[#1e2638] hover:border-amber-500/50 transition cursor-pointer"
     >
-      <ArrowLeft className="w-3.5 h-3.5" />
+      <ArrowLeft className="w-3.5 h-3.5 text-amber-500" />
       <span>Back to Dashboard</span>
     </button>
   );
@@ -231,7 +257,7 @@ export const EnterpriseChartWorkspace: React.FC = () => {
   const headerRightSlot = (
     <div className="flex items-center gap-2">
       <span
-        className={`px-2 py-0.5 text-xs font-semibold rounded flex items-center gap-1 ${
+        className={`px-2 py-0.5 text-xs font-semibold rounded-sm flex items-center gap-1 ${
           isReadOnly
             ? 'bg-amber-950/60 text-amber-300 border border-amber-700/60'
             : 'bg-emerald-950/60 text-emerald-300 border border-emerald-700/60'
@@ -245,10 +271,10 @@ export const EnterpriseChartWorkspace: React.FC = () => {
         <button
           onClick={handleSaveToCloud}
           disabled={!hasUnsavedChanges || isSaving}
-          className="flex items-center gap-1.5 px-3 py-1.5 bg-sky-600 hover:bg-sky-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-semibold text-xs rounded-md shadow transition cursor-pointer"
+          className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-600 hover:bg-amber-500 disabled:opacity-40 disabled:cursor-not-allowed text-[#07090e] font-semibold text-xs rounded-sm shadow-sm transition cursor-pointer border border-amber-500/80"
         >
-          <Cloud className="w-3.5 h-3.5" />
-          <span>{isSaving ? 'Saving...' : `Save to Cloud (v${activeVersion ?? 1})`}</span>
+          <Shield className="w-3.5 h-3.5" />
+          <span>{isSaving ? 'Committing to Vault...' : `Save to Cloud (v${activeVersion ?? 1}) · Vault Commit`}</span>
         </button>
       )}
     </div>
@@ -260,6 +286,10 @@ export const EnterpriseChartWorkspace: React.FC = () => {
         headerLeftSlot={headerLeftSlot}
         headerRightSlot={headerRightSlot}
       />
+
+      {isWorkspaceLoading && (
+        <VaultLoadingOverlay subtitle="Initializing structure canvas..." />
+      )}
 
       <ConflictModal
         isOpen={showConflictModal}

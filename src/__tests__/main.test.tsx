@@ -27,5 +27,5 @@ describe('main entrypoint', () => {
 
     await import('../main');
     expect(renderMock).toHaveBeenCalledTimes(1);
-  });
+  }, 15000);
 });

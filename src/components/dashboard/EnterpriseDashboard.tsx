@@ -15,9 +15,12 @@ import {
   AlertCircle,
   X,
   ExternalLink,
+  Loader2,
 } from 'lucide-react';
 import type { ChartSummaryItem, EnterpriseUser } from '../../types/enterprise';
 import { useEnterpriseStore } from '../../store/useEnterpriseStore';
+import { useAccessibleModal } from '../common/useAccessibleModal';
+import { VaultLoadingOverlay } from '../common/VaultLoadingOverlay';
 import { AdminTeamModal } from './AdminTeamModal';
 import { ManageChartAccessModal } from './ManageChartAccessModal';
 
@@ -28,14 +31,14 @@ interface DashboardHeaderProps {
 
 const DashboardHeader: React.FC<DashboardHeaderProps> = ({ currentUser, onLogout }) => {
   return (
-    <header className="h-14 bg-slate-900 border-b border-slate-800 px-6 flex items-center justify-between flex-shrink-0 z-10">
+    <header className="h-14 bg-[#0c1017] border-b border-[#1e2638] px-6 flex items-center justify-between flex-shrink-0 z-10">
       <div className="flex items-center gap-3">
-        <div className="w-8 h-8 rounded-lg bg-sky-600 flex items-center justify-center font-black text-white text-sm shadow">
+        <div className="chancery-seal w-8 h-8 font-black text-amber-500 text-sm shadow">
           JC
         </div>
         <div>
-          <span className="font-bold text-sm tracking-tight text-slate-100">JC Enterprise</span>
-          <span className="text-xs text-slate-400 ml-2">
+          <span className="font-chancery font-bold text-sm tracking-tight text-slate-100">JC Enterprise</span>
+          <span className="text-xs text-amber-400/90 font-medium ml-2 px-2 py-0.5 rounded-sm bg-amber-950/30 border border-amber-800/40">
             {currentUser?.organization_name || 'Enterprise Portal'}
           </span>
         </div>
@@ -45,10 +48,10 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({ currentUser, onLogout
         <div className="flex items-center gap-2">
           <span className="text-xs text-slate-300 font-medium">{currentUser?.email}</span>
           <span
-            className={`px-2 py-0.5 text-[11px] font-semibold rounded ${
+            className={`px-2 py-0.5 text-[11px] font-semibold rounded-sm ${
               currentUser?.role === 'admin'
-                ? 'bg-purple-900/50 text-purple-300 border border-purple-700/60'
-                : 'bg-slate-800 text-slate-300 border border-slate-700'
+                ? 'bg-amber-950/60 text-amber-300 border border-amber-700/60'
+                : 'bg-[#101622] text-slate-300 border border-[#1e2638]'
             }`}
           >
             {currentUser?.role === 'admin' ? 'Admin' : 'User'}
@@ -57,9 +60,9 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({ currentUser, onLogout
 
         <button
           onClick={onLogout}
-          className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-800 rounded-md border border-slate-700 transition cursor-pointer"
+          className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-300 hover:text-white hover:bg-[#151d2d] rounded-sm border border-[#1e2638] transition cursor-pointer"
         >
-          <LogOut className="w-3.5 h-3.5" />
+          <LogOut className="w-3.5 h-3.5 text-slate-400" />
           <span>Sign Out</span>
         </button>
       </div>
@@ -83,7 +86,7 @@ const DashboardActionBar: React.FC<DashboardActionBarProps> = ({
   return (
     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
       <div>
-        <h1 className="text-xl font-bold text-slate-100">Structure Charts</h1>
+        <h1 className="font-chancery text-xl font-bold text-slate-100">Structure Charts</h1>
         <p className="text-xs text-slate-400 mt-0.5">
           Corporate trust management and fiduciary governance charts
         </p>
@@ -94,23 +97,23 @@ const DashboardActionBar: React.FC<DashboardActionBarProps> = ({
           <>
             <button
               onClick={onOpenTeam}
-              className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-md border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 transition cursor-pointer"
+              className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-sm border border-[#1e2638] bg-[#0c1017] hover:bg-[#151d2d] text-slate-200 transition cursor-pointer hover:border-amber-500/50 font-tabular"
             >
-              <Users className="w-4 h-4 text-sky-400" />
+              <Users className="w-4 h-4 text-amber-500" />
               <span>Team & Admins ({adminCount}/3)</span>
             </button>
 
             <button
               onClick={onOpenCreate}
-              className="flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-md bg-sky-600 hover:bg-sky-500 text-white shadow transition cursor-pointer"
+              className="flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-sm bg-amber-600 hover:bg-amber-500 text-[#07090e] shadow-sm transition cursor-pointer border border-amber-500/80"
             >
               <Plus className="w-4 h-4" />
               <span>+ Create Chart</span>
             </button>
           </>
         ) : (
-          <span className="flex items-center gap-1.5 px-3 py-1.5 text-xs rounded-md bg-slate-800 text-slate-300 border border-slate-700">
-            <Shield className="w-3.5 h-3.5 text-slate-400" />
+          <span className="flex items-center gap-1.5 px-3 py-1.5 text-xs rounded-sm bg-[#0c1017] text-slate-300 border border-[#1e2638]">
+            <Shield className="w-3.5 h-3.5 text-amber-500" />
             <span>Assigned Charts View</span>
           </span>
         )}
@@ -126,6 +129,7 @@ interface CreateChartModalProps {
 }
 
 const CreateChartModal: React.FC<CreateChartModalProps> = ({ isOpen, onClose, onCreate }) => {
+  const { modalRef } = useAccessibleModal({ isOpen, onClose });
   const [chartTitle, setChartTitle] = useState('');
   const [clientReference, setClientReference] = useState('');
   const [effectiveDate, setEffectiveDate] = useState(
@@ -160,13 +164,22 @@ const CreateChartModal: React.FC<CreateChartModalProps> = ({ isOpen, onClose, on
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
-      <div className="bg-slate-900 border border-slate-700 rounded-xl shadow-2xl w-full max-w-md overflow-hidden">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800">
-          <h2 className="text-base font-semibold text-slate-100">Create New Structure Chart</h2>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xs p-4">
+      <div
+        ref={modalRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="create-chart-modal-title"
+        className="bg-[#0c1017] border border-[#1e2638] rounded-sm shadow-2xl w-full max-w-md overflow-hidden"
+      >
+        <div className="flex items-center justify-between px-6 py-4 border-b border-[#1e2638]">
+          <h2 id="create-chart-modal-title" className="font-chancery text-base font-semibold text-slate-100">
+            Create New Structure Chart
+          </h2>
           <button
             onClick={onClose}
             className="p-1 rounded text-slate-400 hover:text-white transition cursor-pointer"
+            aria-label="Close dialog"
           >
             <X className="w-5 h-5" />
           </button>
@@ -174,14 +187,14 @@ const CreateChartModal: React.FC<CreateChartModalProps> = ({ isOpen, onClose, on
 
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
           {error && (
-            <div className="text-xs text-rose-400 bg-rose-950/40 border border-rose-800/50 p-2.5 rounded">
+            <div className="text-xs text-rose-400 bg-rose-950/40 border border-rose-800/50 p-2.5 rounded-sm">
               {error}
             </div>
           )}
 
           <div>
             <label htmlFor="create-chart-title" className="block text-xs font-medium text-slate-300 mb-1">
-              Chart Title <span className="text-rose-400">*</span>
+              Chart Title <span className="text-amber-500">*</span>
             </label>
             <input
               id="create-chart-title"
@@ -189,7 +202,7 @@ const CreateChartModal: React.FC<CreateChartModalProps> = ({ isOpen, onClose, on
               value={chartTitle}
               onChange={(e) => setChartTitle(e.target.value)}
               placeholder="e.g. Apex Dynasty Trust Structure"
-              className="w-full text-xs px-3 py-2 bg-slate-950 border border-slate-700 rounded text-slate-100 focus:outline-none focus:ring-1 focus:ring-sky-400"
+              className="w-full text-xs px-3 py-2 bg-[#07090e] border border-[#1e2638] rounded-sm text-slate-100 focus:outline-none focus:ring-1 focus:ring-amber-500 focus:border-amber-500"
               required
             />
           </div>
@@ -204,7 +217,7 @@ const CreateChartModal: React.FC<CreateChartModalProps> = ({ isOpen, onClose, on
               value={clientReference}
               onChange={(e) => setClientReference(e.target.value)}
               placeholder="e.g. REF-APX-2026"
-              className="w-full text-xs px-3 py-2 bg-slate-950 border border-slate-700 rounded text-slate-100 focus:outline-none focus:ring-1 focus:ring-sky-400"
+              className="w-full text-xs px-3 py-2 bg-[#07090e] border border-[#1e2638] rounded-sm text-slate-100 focus:outline-none focus:ring-1 focus:ring-amber-500 focus:border-amber-500"
             />
           </div>
 
@@ -217,11 +230,11 @@ const CreateChartModal: React.FC<CreateChartModalProps> = ({ isOpen, onClose, on
               type="date"
               value={effectiveDate}
               onChange={(e) => setEffectiveDate(e.target.value)}
-              className="w-full text-xs px-3 py-2 bg-slate-950 border border-slate-700 rounded text-slate-100 focus:outline-none focus:ring-1 focus:ring-sky-400"
+              className="w-full text-xs px-3 py-2 bg-[#07090e] border border-[#1e2638] rounded-sm text-slate-100 focus:outline-none focus:ring-1 focus:ring-amber-500 focus:border-amber-500"
             />
           </div>
 
-          <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-800">
+          <div className="flex items-center justify-end gap-3 pt-3 border-t border-[#1e2638]">
             <button
               type="button"
               onClick={onClose}
@@ -232,7 +245,7 @@ const CreateChartModal: React.FC<CreateChartModalProps> = ({ isOpen, onClose, on
             <button
               type="submit"
               disabled={isSubmitting}
-              className="px-4 py-2 text-xs font-semibold text-white bg-sky-600 hover:bg-sky-500 rounded disabled:opacity-50 transition cursor-pointer"
+              className="px-4 py-2 text-xs font-semibold text-[#07090e] bg-amber-600 hover:bg-amber-500 rounded-sm disabled:opacity-50 transition cursor-pointer border border-amber-500/80"
             >
               {isSubmitting ? 'Creating...' : 'Create Chart'}
             </button>
@@ -256,6 +269,7 @@ const DeleteConfirmationModal: React.FC<DeleteConfirmationModalProps> = ({
   onClose,
   onConfirm,
 }) => {
+  const { modalRef } = useAccessibleModal({ isOpen, onClose });
   const [isDeleting, setIsDeleting] = useState(false);
 
   if (!isOpen || !chart) return null;
@@ -271,10 +285,18 @@ const DeleteConfirmationModal: React.FC<DeleteConfirmationModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
-      <div className="bg-slate-900 border border-rose-800/60 rounded-xl shadow-2xl w-full max-w-md p-6">
-        <h3 className="text-base font-semibold text-rose-400 mb-2">Delete Structure Chart</h3>
-        <p className="text-xs text-slate-300 mb-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xs p-4">
+      <div
+        ref={modalRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="delete-chart-modal-title"
+        className="bg-[#0c1017] border border-rose-900/60 rounded-sm shadow-2xl w-full max-w-md p-6"
+      >
+        <h3 id="delete-chart-modal-title" className="font-chancery text-base font-semibold text-rose-400 mb-2">
+          Delete Structure Chart
+        </h3>
+        <p className="text-xs text-slate-300 mb-4 leading-relaxed">
           Are you sure you want to delete <span className="font-semibold text-white">{chart.chartTitle}</span>?
           This action cannot be undone and will permanently remove all entities, relationships, and history.
         </p>
@@ -290,7 +312,7 @@ const DeleteConfirmationModal: React.FC<DeleteConfirmationModalProps> = ({
             type="button"
             disabled={isDeleting}
             onClick={handleConfirm}
-            className="px-4 py-2 text-xs font-semibold text-white bg-rose-600 hover:bg-rose-500 rounded disabled:opacity-50 transition cursor-pointer"
+            className="px-4 py-2 text-xs font-semibold text-white bg-rose-600 hover:bg-rose-500 rounded-sm disabled:opacity-50 transition cursor-pointer"
           >
             {isDeleting ? 'Deleting...' : 'Confirm Delete'}
           </button>
@@ -303,7 +325,8 @@ const DeleteConfirmationModal: React.FC<DeleteConfirmationModalProps> = ({
 interface ChartTableRowProps {
   chart: ChartSummaryItem;
   isAdmin: boolean;
-  onOpenChart: (chartId: string) => void;
+  isLoading: boolean;
+  onOpenChart: (chart: ChartSummaryItem) => void;
   onManageAccess: (chart: ChartSummaryItem) => void;
   onDeleteChart: (chart: ChartSummaryItem) => void;
 }
@@ -311,6 +334,7 @@ interface ChartTableRowProps {
 const ChartTableRow: React.FC<ChartTableRowProps> = ({
   chart,
   isAdmin,
+  isLoading,
   onOpenChart,
   onManageAccess,
   onDeleteChart,
@@ -319,7 +343,7 @@ const ChartTableRow: React.FC<ChartTableRowProps> = ({
     const isRw = perm === 'READ_WRITE';
     return (
       <span
-        className={`px-2 py-0.5 text-[11px] font-semibold rounded ${
+        className={`px-2 py-0.5 text-[11px] font-semibold rounded-sm ${
           isRw
             ? 'bg-emerald-950/60 text-emerald-300 border border-emerald-700/50'
             : 'bg-amber-950/60 text-amber-300 border border-amber-700/50'
@@ -331,42 +355,61 @@ const ChartTableRow: React.FC<ChartTableRowProps> = ({
   };
 
   return (
-    <tr className="border-b border-slate-800 hover:bg-slate-850/50 transition">
+    <tr
+      onClick={() => !isLoading && onOpenChart(chart)}
+      className={`border-b border-[#1e2638] transition cursor-pointer group ${
+        isLoading
+          ? 'bg-amber-950/20 border-amber-500/40 pointer-events-none'
+          : 'hover:bg-[#101622]'
+      }`}
+    >
       <td className="px-5 py-4">
-        <div className="font-semibold text-sm text-slate-100 flex items-center gap-2">
-          <FileSpreadsheet className="w-4 h-4 text-sky-400 flex-shrink-0" />
+        <div className="font-semibold text-sm text-slate-100 flex items-center gap-2 group-hover:text-amber-400 transition-colors">
+          <FileSpreadsheet className="w-4 h-4 text-amber-500 flex-shrink-0" />
           <span>{chart.chartTitle}</span>
         </div>
         {chart.clientReference && (
-          <div className="text-[11px] text-slate-400 mt-0.5">{chart.clientReference}</div>
+          <div className="text-[11px] text-slate-400 mt-0.5 font-mono">{chart.clientReference}</div>
         )}
       </td>
       <td className="px-5 py-4 text-xs text-slate-300 font-tabular">{chart.effectiveDate}</td>
-      <td className="px-5 py-4 text-xs text-slate-300">{chart.entityCount} entities</td>
+      <td className="px-5 py-4 text-xs text-slate-300 font-tabular">{chart.entityCount} entities</td>
       <td className="px-5 py-4 text-xs text-slate-400 font-mono">v{chart.version}</td>
       <td className="px-5 py-4">{permissionBadge(chart.permission)}</td>
-      <td className="px-5 py-4 text-right space-x-2">
+      <td className="px-5 py-4 text-right space-x-2" onClick={(e) => e.stopPropagation()}>
         <button
-          onClick={() => onOpenChart(chart.id)}
-          className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-white bg-sky-600 hover:bg-sky-500 rounded transition cursor-pointer"
+          onClick={() => onOpenChart(chart)}
+          disabled={isLoading}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#07090e] bg-amber-600 hover:bg-amber-500 disabled:opacity-80 rounded-sm transition cursor-pointer border border-amber-500/80"
         >
-          <ExternalLink className="w-3.5 h-3.5" />
-          <span>Open Chart</span>
+          {isLoading ? (
+            <>
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              <span>Decrypting...</span>
+            </>
+          ) : (
+            <>
+              <ExternalLink className="w-3.5 h-3.5" />
+              <span>Open Chart</span>
+            </>
+          )}
         </button>
 
         {isAdmin && (
           <>
             <button
               onClick={() => onManageAccess(chart)}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-300 hover:text-white bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded transition cursor-pointer"
+              disabled={isLoading}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-300 hover:text-white bg-[#0c1017] hover:bg-[#151d2d] border border-[#1e2638] hover:border-amber-500/50 rounded-sm transition cursor-pointer"
             >
-              <Lock className="w-3.5 h-3.5 text-slate-400" />
+              <Lock className="w-3.5 h-3.5 text-amber-500" />
               <span>Access</span>
             </button>
 
             <button
               onClick={() => onDeleteChart(chart)}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-rose-400 hover:text-rose-300 bg-rose-950/30 hover:bg-rose-950/50 border border-rose-900/50 rounded transition cursor-pointer"
+              disabled={isLoading}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-rose-400 hover:text-rose-300 bg-rose-950/20 hover:bg-rose-950/40 border border-rose-900/50 rounded-sm transition cursor-pointer"
             >
               <Trash2 className="w-3.5 h-3.5" />
               <span>Delete</span>
@@ -396,9 +439,22 @@ export const EnterpriseDashboard: React.FC = () => {
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [accessChart, setAccessChart] = useState<ChartSummaryItem | null>(null);
   const [deleteTargetChart, setDeleteTargetChart] = useState<ChartSummaryItem | null>(null);
+  const [loadingChart, setLoadingChart] = useState<ChartSummaryItem | null>(null);
 
   const isAdmin = currentUser?.role === 'admin';
   const adminCount = users.filter((u) => u.role === 'admin' && u.status !== 'suspended').length;
+
+  const handleOpenChart = async (chart: ChartSummaryItem) => {
+    if (loadingChart) return;
+    setLoadingChart(chart);
+    try {
+      await openChart(chart.id);
+    } catch {
+      // Errors are captured into enterprise store state
+    } finally {
+      setLoadingChart(null);
+    }
+  };
 
   useEffect(() => {
     const loadDashboardData = async () => {
@@ -415,12 +471,12 @@ export const EnterpriseDashboard: React.FC = () => {
   }, [fetchCharts, fetchUsers, isAdmin]);
 
   return (
-    <div className="h-screen w-screen flex flex-col bg-slate-950 text-slate-100 font-sans overflow-hidden">
+    <div className="h-screen w-screen flex flex-col bg-[#07090e] text-slate-100 font-sans overflow-hidden">
       <DashboardHeader currentUser={currentUser} onLogout={logout} />
 
       <main className="flex-1 overflow-y-auto p-6 md:p-8 max-w-7xl mx-auto w-full">
         {error && (
-          <div className="flex items-center justify-between gap-3 text-xs bg-rose-950/50 border border-rose-800 text-rose-300 p-3 rounded-lg mb-6">
+          <div className="flex items-center justify-between gap-3 text-xs bg-rose-950/50 border border-rose-800 text-rose-300 p-3 rounded-sm mb-6">
             <div className="flex items-center gap-2">
               <AlertCircle className="w-4 h-4 flex-shrink-0" />
               <span>{error}</span>
@@ -442,9 +498,9 @@ export const EnterpriseDashboard: React.FC = () => {
         />
 
         {charts.length === 0 ? (
-          <div className="text-center py-16 border border-dashed border-slate-800 rounded-xl bg-slate-900/30">
+          <div className="text-center py-16 border border-dashed border-[#1e2638] rounded-sm bg-[#0c1017]/50">
             <FileSpreadsheet className="w-12 h-12 text-slate-600 mx-auto mb-3" />
-            <h3 className="text-sm font-semibold text-slate-300">No structure charts found</h3>
+            <h3 className="text-sm font-semibold text-slate-300 font-chancery">No structure charts found</h3>
             <p className="text-xs text-slate-500 mt-1">
               {isAdmin
                 ? 'Create your first fiduciary structure chart using the button above.'
@@ -452,10 +508,10 @@ export const EnterpriseDashboard: React.FC = () => {
             </p>
           </div>
         ) : (
-          <div className="border border-slate-800 rounded-xl overflow-hidden bg-slate-900/40 shadow-xl">
+          <div className="border border-[#1e2638] rounded-sm overflow-hidden bg-[#0c1017] shadow-xl">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="bg-slate-900 border-b border-slate-800 text-slate-400 text-xs font-semibold uppercase tracking-wider">
+                <tr className="bg-[#0a0d14] border-b border-[#1e2638] text-slate-400 text-xs font-semibold uppercase tracking-wider">
                   <th className="px-5 py-3">Structure Title</th>
                   <th className="px-5 py-3">Effective Date</th>
                   <th className="px-5 py-3">Entities</th>
@@ -470,7 +526,8 @@ export const EnterpriseDashboard: React.FC = () => {
                     key={c.id}
                     chart={c}
                     isAdmin={isAdmin}
-                    onOpenChart={openChart}
+                    isLoading={loadingChart?.id === c.id}
+                    onOpenChart={handleOpenChart}
                     onManageAccess={(chart) => setAccessChart(chart)}
                     onDeleteChart={(chart) => setDeleteTargetChart(chart)}
                   />
@@ -480,6 +537,11 @@ export const EnterpriseDashboard: React.FC = () => {
           </div>
         )}
       </main>
+
+      {/* Vault Loading Overlay */}
+      {loadingChart && (
+        <VaultLoadingOverlay chartTitle={loadingChart.chartTitle} />
+      )}
 
       {/* Admin Team Modal */}
       <AdminTeamModal isOpen={isTeamModalOpen} onClose={() => setIsTeamModalOpen(false)} />
