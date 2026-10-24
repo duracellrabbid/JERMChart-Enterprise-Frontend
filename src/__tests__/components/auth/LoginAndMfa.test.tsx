@@ -163,6 +163,7 @@ describe('Auth UI Components (TDD)', () => {
       vi.mocked(enterpriseApi.setupTotp).mockResolvedValueOnce({
         provisioning_uri: 'otpauth://totp/JERMChart:user@acme.com?secret=SECRET32BASEKEY',
         secret: 'SECRET32BASEKEY',
+        qr_code_svg: '<svg xmlns="http://www.w3.org/2000/svg" class="segno"><path d="M0 0h1v1H0z"/></svg>',
       });
 
       // Mock navigator.clipboard
@@ -179,6 +180,8 @@ describe('Auth UI Components (TDD)', () => {
 
       expect(screen.getByText(/Two-Factor Enrollment/i)).toBeInTheDocument();
       expect(screen.getByText('SECRET32BASEKEY')).toBeInTheDocument();
+      expect(screen.getByRole('img', { name: /TOTP Authenticator QR Code/i })).toBeInTheDocument();
+      expect(screen.getByText(/Scan with your Authenticator App/i)).toBeInTheDocument();
       expect(screen.getByLabelText(/6-Digit Security Code/i)).toBeInTheDocument();
 
       // Test Copy Key button
@@ -186,6 +189,22 @@ describe('Auth UI Components (TDD)', () => {
       fireEvent.click(copyBtn);
       expect(writeTextMock).toHaveBeenCalledWith('SECRET32BASEKEY');
       expect(screen.getByRole('button', { name: /Copied/i })).toBeInTheDocument();
+    });
+
+    it('Mode A: First-time enrollment renders cleanly when qr_code_svg is omitted', async () => {
+      vi.mocked(enterpriseApi.setupTotp).mockResolvedValueOnce({
+        provisioning_uri: 'otpauth://totp/JERMChart:user@acme.com?secret=SECRET32BASEKEY',
+        secret: 'SECRET32BASEKEY',
+      });
+
+      render(<MfaChallengePage mfaEnrolled={false} />);
+
+      await waitFor(() => {
+        expect(enterpriseApi.setupTotp).toHaveBeenCalled();
+      });
+
+      expect(screen.queryByRole('img', { name: /TOTP Authenticator QR Code/i })).not.toBeInTheDocument();
+      expect(screen.getByText('SECRET32BASEKEY')).toBeInTheDocument();
     });
 
     it('Mode A: Displays error if setupTotp fails, including fallback message', async () => {

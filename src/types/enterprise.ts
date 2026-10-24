@@ -50,6 +50,7 @@ export interface MagicLinkExchangeResponse {
 export interface TotpSetupResponse {
   provisioning_uri: string;
   secret: string;
+  qr_code_svg?: string;
 }
 
 export interface TotpVerifyResponse {
