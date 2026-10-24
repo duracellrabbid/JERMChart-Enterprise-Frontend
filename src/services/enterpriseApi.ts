@@ -203,3 +203,14 @@ export async function deleteChart(chartId: string): Promise<{ success: boolean }
     method: 'DELETE',
   });
 }
+
+// --- System Endpoints ---
+
+export interface SystemEnvironmentResponse {
+  environment: string;
+  label: string | null;
+}
+
+export async function getSystemEnvironment(): Promise<SystemEnvironmentResponse> {
+  return apiFetch<SystemEnvironmentResponse>('/api/v1/system/environment');
+}

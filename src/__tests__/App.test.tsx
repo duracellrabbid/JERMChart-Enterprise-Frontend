@@ -31,6 +31,10 @@ describe('Root Enterprise App Routing & MFA Gate', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     useEnterpriseStore.getState().reset();
+    vi.mocked(enterpriseApi.getSystemEnvironment).mockResolvedValue({
+      environment: 'local_dev',
+      label: 'Local Testing',
+    });
   });
 
   it('renders LoginPage when session check fails (unauthenticated)', async () => {

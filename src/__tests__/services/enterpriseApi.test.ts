@@ -15,6 +15,7 @@ import {
   updateChart,
   updateAssignments,
   deleteChart,
+  getSystemEnvironment,
   ApiError,
 } from '../../services/enterpriseApi';
 
@@ -210,6 +211,15 @@ describe('enterpriseApi service', () => {
     } as any);
     const delRes = await deleteChart('c1');
     expect(delRes.success).toBe(true);
+
+    // getSystemEnvironment
+    vi.mocked(global.fetch).mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ environment: 'local_dev', label: 'Local Testing' }),
+    } as any);
+    const sysEnv = await getSystemEnvironment();
+    expect(sysEnv.environment).toBe('local_dev');
+    expect(sysEnv.label).toBe('Local Testing');
   });
 
   it('handles 204 No Content response properly', async () => {
