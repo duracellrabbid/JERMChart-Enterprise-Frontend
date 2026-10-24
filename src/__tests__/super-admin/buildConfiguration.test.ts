@@ -1,0 +1,32 @@
+import { describe, it, expect } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
+
+describe('Dual MPA Entrypoint & Anti-Crawling Configuration', () => {
+  const rootDir = path.resolve(__dirname, '../../..');
+
+  it('provides a robots.txt disallowing crawling on super-admin routes', () => {
+    const robotsPath = path.resolve(rootDir, 'public/robots.txt');
+    expect(fs.existsSync(robotsPath)).toBe(true);
+    const content = fs.readFileSync(robotsPath, 'utf-8');
+    expect(content).toContain('User-agent: *');
+    expect(content).toContain('Disallow: /super-admin');
+  });
+
+  it('provides super-admin.html with strict anti-crawling meta tags and isolated mount point', () => {
+    const htmlPath = path.resolve(rootDir, 'super-admin.html');
+    expect(fs.existsSync(htmlPath)).toBe(true);
+    const content = fs.readFileSync(htmlPath, 'utf-8');
+    expect(content).toContain('name="robots"');
+    expect(content).toContain('noindex, nofollow, noarchive');
+    expect(content).toContain('src="/src/super-admin/main.tsx"');
+    expect(content).toContain('id="root"');
+  });
+
+  it('configures vite rollupOptions with dual entry points for main and super-admin', async () => {
+    const viteConfigPath = path.resolve(rootDir, 'vite.config.ts');
+    const content = fs.readFileSync(viteConfigPath, 'utf-8');
+    expect(content).toContain('superAdmin');
+    expect(content).toContain('super-admin.html');
+  });
+});

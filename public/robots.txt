@@ -1,0 +1,4 @@
+User-agent: *
+Disallow: /super-admin
+Disallow: /super-admin.html
+Disallow: /api/

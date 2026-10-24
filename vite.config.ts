@@ -35,6 +35,14 @@ export default defineConfig(({ mode }) => {
         },
       },
     },
+    build: {
+      rollupOptions: {
+        input: {
+          main: path.resolve(import.meta.dirname, 'index.html'),
+          superAdmin: path.resolve(import.meta.dirname, 'super-admin.html'),
+        },
+      },
+    },
     test: {
       globals: true,
       environment: 'jsdom',
