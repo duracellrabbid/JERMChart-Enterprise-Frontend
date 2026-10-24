@@ -13,7 +13,8 @@ RUN npm ci
 
 # Copy full application sources (including client submodule)
 COPY client/ ./client/
-COPY tsconfig.json vite.config.ts eslint.config.js index.html ./
+COPY public/ ./public/
+COPY tsconfig.json vite.config.ts eslint.config.js index.html super-admin.html ./
 COPY src/ ./src/
 
 # Compile production bundle
