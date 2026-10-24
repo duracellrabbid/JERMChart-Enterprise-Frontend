@@ -269,6 +269,28 @@ describe('superAdminApi client service', () => {
     await expect(superAdminApi.loginSuperAdmin('admin@test.com', 'wrong')).rejects.toThrow('INVALID_CREDENTIALS');
   });
 
+  it('handles empty json error object falling back to status code message', async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 403,
+      statusText: '',
+      json: async () => ({}),
+    });
+
+    await expect(superAdminApi.loginSuperAdmin('admin@test.com', 'pass')).rejects.toThrow('Request failed with status 403');
+  });
+
+  it('handles json returning a primitive string', async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 400,
+      statusText: 'Bad Request',
+      json: async () => 'primitive string error',
+    });
+
+    await expect(superAdminApi.loginSuperAdmin('admin@test.com', 'pass')).rejects.toThrow('Bad Request');
+  });
+
   it('handles non-JSON error payloads gracefully', async () => {
     global.fetch = vi.fn().mockResolvedValue({
       ok: false,

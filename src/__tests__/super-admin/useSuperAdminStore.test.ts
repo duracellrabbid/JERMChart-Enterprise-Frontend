@@ -35,6 +35,16 @@ describe('useSuperAdminStore', () => {
     expect(state.error).toBeNull();
   });
 
+  it('login action sets devEmailToken to null when dev_email_token is missing', async () => {
+    vi.mocked(superAdminApi.loginSuperAdmin).mockResolvedValueOnce({
+      status: 'EMAIL_VERIFICATION_REQUIRED',
+      message: 'Email link sent',
+    });
+
+    await useSuperAdminStore.getState().login('admin@jermchart.local', 'DevSuperAdminPassword123!');
+    expect(useSuperAdminStore.getState().devEmailToken).toBeNull();
+  });
+
   it('login action captures and sets error on rejection', async () => {
     vi.mocked(superAdminApi.loginSuperAdmin).mockRejectedValueOnce(new Error('INVALID_CREDENTIALS'));
 
@@ -202,6 +212,62 @@ describe('useSuperAdminStore', () => {
 
     await useSuperAdminStore.getState().fetchAuditLogs();
     expect(useSuperAdminStore.getState().auditLogs).toHaveLength(1);
+  });
+
+  it('verifyTotp captures error when api rejects', async () => {
+    useSuperAdminStore.setState({ totpPendingToken: 'token-123' });
+    vi.mocked(superAdminApi.verifyTotpCode).mockRejectedValueOnce(new Error('INVALID_TOTP_CODE'));
+
+    await expect(useSuperAdminStore.getState().verifyTotp('999999')).rejects.toThrow('INVALID_TOTP_CODE');
+    expect(useSuperAdminStore.getState().error).toBe('INVALID_TOTP_CODE');
+  });
+
+  it('fetchEnterprises captures error when api rejects', async () => {
+    vi.mocked(superAdminApi.listEnterprises).mockRejectedValueOnce(new Error('Network error'));
+
+    await useSuperAdminStore.getState().fetchEnterprises();
+    expect(useSuperAdminStore.getState().error).toBe('Network error');
+  });
+
+  it('onboardEnterprise captures error and rethrows', async () => {
+    vi.mocked(superAdminApi.onboardEnterprise).mockRejectedValueOnce(new Error('DUPLICATE_DOMAIN'));
+
+    const payload = {
+      name: 'Beta',
+      domain: 'beta.com',
+      operating_address: 'Addr',
+      billing_address: 'Addr',
+      billing_email: 'b@b.com',
+      main_admin_name: 'Name',
+      main_admin_email: 'a@b.com',
+    };
+
+    await expect(useSuperAdminStore.getState().onboardEnterprise(payload, '123456')).rejects.toThrow('DUPLICATE_DOMAIN');
+    expect(useSuperAdminStore.getState().error).toBe('DUPLICATE_DOMAIN');
+  });
+
+  it('cancelMutation captures error and rethrows', async () => {
+    vi.mocked(superAdminApi.cancelPendingMutation).mockRejectedValueOnce(new Error('MUTATION_NOT_FOUND'));
+
+    await expect(useSuperAdminStore.getState().cancelMutation('m1', 'reason', '123456')).rejects.toThrow('MUTATION_NOT_FOUND');
+    expect(useSuperAdminStore.getState().error).toBe('MUTATION_NOT_FOUND');
+  });
+
+  it('fetchAuditLogs captures error', async () => {
+    vi.mocked(superAdminApi.listAuditLogs).mockRejectedValueOnce(new Error('Audit fetch failed'));
+
+    await useSuperAdminStore.getState().fetchAuditLogs();
+    expect(useSuperAdminStore.getState().error).toBe('Audit fetch failed');
+  });
+
+  it('captures fallback error message when rejection is not an object or empty', async () => {
+    vi.mocked(superAdminApi.loginSuperAdmin).mockRejectedValueOnce('raw string error');
+    await expect(useSuperAdminStore.getState().login('admin@test.com', 'pwd')).rejects.toBe('raw string error');
+    expect(useSuperAdminStore.getState().error).toBe('Super Admin login failed');
+
+    vi.mocked(superAdminApi.loginSuperAdmin).mockRejectedValueOnce({});
+    await expect(useSuperAdminStore.getState().login('admin@test.com', 'pwd')).rejects.toEqual({});
+    expect(useSuperAdminStore.getState().error).toBe('Super Admin login failed');
   });
 
   it('clearError and resetAuthStage manage error and progression states', () => {

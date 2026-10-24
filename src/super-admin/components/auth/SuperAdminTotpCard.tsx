@@ -24,7 +24,7 @@ export const SuperAdminTotpCard: React.FC<SuperAdminTotpCardProps> = ({
   };
 
   const handleCodeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const cleaned = e.target.value.replaceAll(/\D/g, '').slice(0, 6);
+    const cleaned = e.target.value.replace(/\D/g, '').slice(0, 6);
     setCode(cleaned);
   };
 

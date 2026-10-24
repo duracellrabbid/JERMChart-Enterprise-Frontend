@@ -10,10 +10,7 @@ export interface SuperAdminVerifyEmailCardProps {
 }
 
 function parseTokenFromLocation(): string | null {
-  if (typeof window !== 'undefined' && window.location) {
-    return new URLSearchParams(window.location.search).get('token');
-  }
-  return null;
+  return new URLSearchParams(window.location.search).get('token');
 }
 
 export const SuperAdminVerifyEmailCard: React.FC<SuperAdminVerifyEmailCardProps> = ({

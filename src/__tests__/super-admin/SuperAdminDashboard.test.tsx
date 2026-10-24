@@ -1,0 +1,252 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import React from 'react';
+import { SuperAdminDashboard } from '../../super-admin/components/dashboard/SuperAdminDashboard';
+import { SuperAdminApp } from '../../super-admin/SuperAdminApp';
+import { useSuperAdminStore } from '../../super-admin/store/useSuperAdminStore';
+import * as superAdminApi from '../../super-admin/services/superAdminApi';
+
+vi.mock('../../super-admin/services/superAdminApi');
+
+describe('SuperAdminDashboard and SuperAdminApp', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    useSuperAdminStore.getState().reset();
+  });
+
+  describe('SuperAdminDashboard', () => {
+    it('renders dashboard header, admin profile, and switches between tabs', async () => {
+      useSuperAdminStore.setState({
+        authStage: 'authenticated',
+        adminProfile: {
+          id: 'admin-1',
+          email: 'admin@jermchart.local',
+          role: 'super_admin',
+          is_active: true,
+        },
+        enterprises: [
+          {
+            id: 'ent-1',
+            name: 'Acme Fiduciary Corp',
+            domain: 'acmefiduciary.com',
+            status: 'ACTIVE',
+            created_at: '2026-10-24T00:00:00Z',
+          },
+        ],
+        auditLogs: [
+          {
+            id: 'log-1',
+            actor_id: 'admin-1',
+            action_type: 'SUPER_ADMIN_LOGIN',
+            current_record_hash: 'hash-1234567890abcdef',
+            previous_record_hash: 'GENESIS',
+            created_at: '2026-10-24T00:00:00Z',
+          },
+        ],
+      });
+
+      render(<SuperAdminDashboard />);
+
+      expect(screen.getByText(/JERMChart Platform Administration/i)).toBeInTheDocument();
+      expect(screen.getByText('admin@jermchart.local')).toBeInTheDocument();
+      expect(screen.getByText('Acme Fiduciary Corp')).toBeInTheDocument();
+
+      // Switch to Audit Ledger tab
+      fireEvent.click(screen.getByRole('tab', { name: /Audit Ledger/i }));
+      expect(screen.getByText('hash-1234567890abcdef')).toBeInTheDocument();
+      expect(screen.getByText('SUPER_ADMIN_LOGIN')).toBeInTheDocument();
+
+      // Switch back to Tenants tab
+      fireEvent.click(screen.getByRole('tab', { name: /Enterprise Tenants/i }));
+      expect(screen.getByText('Acme Fiduciary Corp')).toBeInTheDocument();
+    });
+
+    it('opens Onboard Enterprise modal, submits data, and closes modal', async () => {
+      vi.mocked(superAdminApi.onboardEnterprise).mockResolvedValueOnce({
+        id: 'ent-new',
+        status: 'PENDING_VERIFICATION',
+      });
+      vi.mocked(superAdminApi.listEnterprises).mockResolvedValueOnce([]);
+
+      useSuperAdminStore.setState({
+        authStage: 'authenticated',
+        adminProfile: { id: 'admin-1', email: 'admin@jermchart.local', role: 'super_admin', is_active: true },
+        enterprises: [],
+      });
+
+      render(<SuperAdminDashboard />);
+
+      fireEvent.click(screen.getByRole('button', { name: /Onboard Enterprise/i }));
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+
+      // Test cancel/close modal
+      fireEvent.click(screen.getByRole('button', { name: /Cancel/i }));
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+      // Re-open and submit
+      fireEvent.click(screen.getByRole('button', { name: /Onboard Enterprise/i }));
+      fireEvent.change(screen.getByLabelText(/Enterprise Legal Name/i), { target: { value: 'Beta Holdings' } });
+      fireEvent.change(screen.getByLabelText(/Corporate Email Domain/i), { target: { value: 'betaholdings.com' } });
+      fireEvent.change(screen.getByLabelText(/Operating Address/i), { target: { value: '100 Main St' } });
+      fireEvent.change(screen.getByLabelText(/Billing Address/i), { target: { value: '100 Main St' } });
+      fireEvent.change(screen.getByLabelText(/Billing Email/i), { target: { value: 'billing@betaholdings.com' } });
+      fireEvent.change(screen.getByLabelText(/Designated Main Admin Name/i), { target: { value: 'Jane Admin' } });
+      fireEvent.change(screen.getByLabelText(/Main Admin Email/i), { target: { value: 'admin@betaholdings.com' } });
+      fireEvent.change(screen.getByLabelText(/Super Admin TOTP Authorization/i), { target: { value: '123456' } });
+
+      fireEvent.click(screen.getByRole('button', { name: /Stage Enterprise Onboarding/i }));
+
+      await waitFor(() => {
+        expect(superAdminApi.onboardEnterprise).toHaveBeenCalled();
+      });
+    });
+
+    it('supports cancelling staged pending mutations with TOTP and dismiss button', async () => {
+      vi.mocked(superAdminApi.cancelPendingMutation).mockResolvedValueOnce({ message: 'Cancelled' });
+      vi.mocked(superAdminApi.listEnterprises).mockResolvedValueOnce([]);
+
+      useSuperAdminStore.setState({
+        authStage: 'authenticated',
+        adminProfile: { id: 'admin-1', email: 'admin@jermchart.local', role: 'super_admin', is_active: true },
+        enterprises: [
+          {
+            id: 'ent-pending',
+            name: 'Pending Corp',
+            domain: 'pendingcorp.com',
+            status: 'PENDING_VERIFICATION',
+            created_at: '2026-10-24T00:00:00Z',
+          },
+        ],
+      });
+
+      render(<SuperAdminDashboard />);
+
+      expect(screen.getByText(/PENDING_VERIFICATION/i)).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: /Cancel Staged Mutation/i }));
+
+      // Test dismiss button
+      fireEvent.click(screen.getByRole('button', { name: /Dismiss/i }));
+      expect(screen.queryByLabelText(/Super Admin TOTP/i)).not.toBeInTheDocument();
+
+      // Re-click and submit with reason
+      fireEvent.click(screen.getByRole('button', { name: /Cancel Staged Mutation/i }));
+      fireEvent.change(screen.getByPlaceholderText(/Reason for cancellation/i), {
+        target: { value: 'Custom cancellation reason' },
+      });
+      fireEvent.change(screen.getByLabelText(/Super Admin TOTP/i), { target: { value: '654321' } });
+      fireEvent.click(screen.getByRole('button', { name: /Confirm Cancellation/i }));
+
+      await waitFor(() => {
+        expect(superAdminApi.cancelPendingMutation).toHaveBeenCalledWith(
+          'ent-pending',
+          'Custom cancellation reason',
+          '654321'
+        );
+      });
+    });
+
+    it('displays error in OnboardEnterpriseModal when store has error', () => {
+      useSuperAdminStore.setState({
+        authStage: 'authenticated',
+        adminProfile: { id: 'admin-1', email: 'admin@jermchart.local', role: 'super_admin', is_active: true },
+        error: 'DUPLICATE_DOMAIN_ERROR',
+      });
+
+      render(<SuperAdminDashboard />);
+      fireEvent.click(screen.getByRole('button', { name: /Onboard Enterprise/i }));
+      expect(screen.getByRole('alert')).toHaveTextContent('DUPLICATE_DOMAIN_ERROR');
+    });
+
+    it('renders empty audit ledger state and triggers refresh', async () => {
+      vi.mocked(superAdminApi.listAuditLogs).mockResolvedValueOnce([]);
+
+      useSuperAdminStore.setState({
+        authStage: 'authenticated',
+        adminProfile: { id: 'admin-1', email: 'admin@jermchart.local', role: 'super_admin', is_active: true },
+        enterprises: [],
+        auditLogs: [],
+      });
+
+      render(<SuperAdminDashboard />);
+      fireEvent.click(screen.getByRole('tab', { name: /Audit Ledger/i }));
+
+      expect(screen.getByText(/No audit log entries recorded yet/i)).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: /Refresh Ledger/i }));
+      await waitFor(() => {
+        expect(superAdminApi.listAuditLogs).toHaveBeenCalled();
+      });
+    });
+
+    it('triggers logout when Logout button is clicked', async () => {
+      vi.mocked(superAdminApi.logoutSuperAdmin).mockResolvedValueOnce();
+
+      useSuperAdminStore.setState({
+        authStage: 'authenticated',
+        adminProfile: { id: 'admin-1', email: 'admin@jermchart.local', role: 'super_admin', is_active: true },
+      });
+
+      render(<SuperAdminDashboard />);
+      fireEvent.click(screen.getByRole('button', { name: /Sign Out/i }));
+
+      await waitFor(() => {
+        expect(superAdminApi.logoutSuperAdmin).toHaveBeenCalled();
+      });
+    });
+  });
+
+  describe('SuperAdminApp (Top-Level State Router)', () => {
+    it('verifies session on mount and renders credentials card if unauthenticated', async () => {
+      vi.mocked(superAdminApi.getSuperAdminMe).mockRejectedValueOnce(new Error('UNAUTHENTICATED'));
+
+      render(<SuperAdminApp />);
+
+      await waitFor(() => {
+        expect(screen.getByLabelText(/Platform Administrator Email/i)).toBeInTheDocument();
+      });
+    });
+
+    it('renders email_pending card and handles back navigation', async () => {
+      useSuperAdminStore.setState({
+        authStage: 'email_pending',
+        devEmailToken: 'dev-token-999',
+      });
+
+      render(<SuperAdminApp />);
+      expect(screen.getByLabelText(/Email Verification Token/i)).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: /Return to Login/i }));
+      expect(useSuperAdminStore.getState().authStage).toBe('credentials');
+    });
+
+    it('renders totp_challenge card and handles back navigation', async () => {
+      useSuperAdminStore.setState({
+        authStage: 'totp_challenge',
+        totpPendingToken: 'totp-token-888',
+      });
+
+      render(<SuperAdminApp />);
+      expect(screen.getByLabelText(/Authenticator 6-Digit TOTP/i)).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: /Back to Email Challenge/i }));
+      expect(useSuperAdminStore.getState().authStage).toBe('email_pending');
+    });
+
+    it('renders dashboard immediately when session verification succeeds', async () => {
+      vi.mocked(superAdminApi.getSuperAdminMe).mockResolvedValueOnce({
+        id: 'admin-uuid',
+        email: 'admin@jermchart.local',
+        role: 'super_admin',
+        is_active: true,
+      });
+      vi.mocked(superAdminApi.listEnterprises).mockResolvedValueOnce([]);
+      vi.mocked(superAdminApi.listAuditLogs).mockResolvedValueOnce([]);
+
+      render(<SuperAdminApp />);
+
+      await waitFor(() => {
+        expect(screen.getByText(/JERMChart Platform Administration/i)).toBeInTheDocument();
+      });
+    });
+  });
+});

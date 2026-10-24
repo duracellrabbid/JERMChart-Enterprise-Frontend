@@ -114,18 +114,72 @@ describe('SuperAdmin Auth Cards (3-Tier Sequential MFA)', () => {
       });
     });
 
-    it('displays error message when provided', () => {
+    it('reads token from URL search parameters on mount', () => {
+      const originalLocation = window.location;
+      delete (window as any).location;
+      window.location = { ...originalLocation, search: '?token=url-parsed-token' } as any;
+
       render(
         <SuperAdminVerifyEmailCard
           isLoading={false}
-          errorMessage="Token expired"
+          errorMessage={null}
           devEmailToken={null}
           onVerify={vi.fn()}
           onBack={vi.fn()}
         />
       );
 
-      expect(screen.getByRole('alert')).toHaveTextContent('Token expired');
+      const input = screen.getByLabelText(/Email Verification Token/i) as HTMLInputElement;
+      expect(input.value).toBe('url-parsed-token');
+
+      window.location = originalLocation;
+    });
+
+    it('does not call onVerify when token input is empty or whitespace', async () => {
+      const handleVerify = vi.fn();
+      render(
+        <SuperAdminVerifyEmailCard
+          isLoading={false}
+          errorMessage={null}
+          devEmailToken={null}
+          onVerify={handleVerify}
+          onBack={vi.fn()}
+        />
+      );
+
+      fireEvent.change(screen.getByLabelText(/Email Verification Token/i), { target: { value: '   ' } });
+      fireEvent.submit(screen.getByRole('button', { name: /Validate Email Link/i }).closest('form')!);
+
+      expect(handleVerify).not.toHaveBeenCalled();
+    });
+
+    it('disables submit button and shows loading text when isLoading is true', () => {
+      render(
+        <SuperAdminVerifyEmailCard
+          isLoading={true}
+          errorMessage={null}
+          devEmailToken={null}
+          onVerify={vi.fn()}
+          onBack={vi.fn()}
+        />
+      );
+
+      const button = screen.getByRole('button', { name: /Validating Token\.\.\./i });
+      expect(button).toBeDisabled();
+    });
+
+    it('displays error message when errorMessage is provided', () => {
+      render(
+        <SuperAdminVerifyEmailCard
+          isLoading={false}
+          errorMessage="TOKEN_EXPIRED"
+          devEmailToken={null}
+          onVerify={vi.fn()}
+          onBack={vi.fn()}
+        />
+      );
+
+      expect(screen.getByRole('alert')).toHaveTextContent('TOKEN_EXPIRED');
     });
   });
 
@@ -159,7 +213,24 @@ describe('SuperAdmin Auth Cards (3-Tier Sequential MFA)', () => {
       expect(handleBack).toHaveBeenCalled();
     });
 
-    it('displays error message when TOTP validation fails', () => {
+    it('does not submit when code length is less than 6', () => {
+      const handleVerify = vi.fn();
+      render(
+        <SuperAdminTotpCard
+          isLoading={false}
+          errorMessage={null}
+          onVerify={handleVerify}
+          onBack={vi.fn()}
+        />
+      );
+
+      fireEvent.change(screen.getByLabelText(/Authenticator 6-Digit TOTP/i), { target: { value: '123' } });
+      fireEvent.submit(screen.getByRole('button', { name: /Establish AAL3 Session/i }).closest('form')!);
+
+      expect(handleVerify).not.toHaveBeenCalled();
+    });
+
+    it('displays error message when errorMessage is provided', () => {
       render(
         <SuperAdminTotpCard
           isLoading={false}
