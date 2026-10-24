@@ -15,9 +15,8 @@
     "noUnusedLocals": false,
     "noUnusedParameters": false,
     "noFallthroughCasesInSwitch": true,
-    "baseUrl": ".",
     "paths": {
-      "@client/*": ["client/src/*"]
+      "@client/*": ["./client/src/*"]
     }
   },
   "include": ["src"],
