@@ -20,11 +20,29 @@ The JERMChart Enterprise Frontend provides an institutional-grade web interface 
 
 #### 2. Key Pages & Components
 - **`LoginPage`**: Corporate domain-aware passwordless login initiating scanner-safe Magic Link requests.
-- **`MfaChallengePage`**: Mandatory RFC 6238 TOTP two-factor challenge supporting 6-digit codes and emergency Argon2id backup code verification.
+- **`MfaChallengePage`**: Mandatory RFC 6238 TOTP two-factor challenge supporting vector SVG QR code authenticator scanning, 6-digit verification codes, and emergency Argon2id backup code recovery.
 - **`EnterpriseDashboard`**: High-performance metadata dashboard displaying institutional charts, entity counts, member access badges, and creation controls.
 - **`AdminTeamModal`**: Administrative governance interface enforcing the hard quorum cap of **3 Administrators** per tenant, supporting user role updates and account suspensions.
 - **`ManageChartAccessModal`**: Per-chart permission management modal allowing administrators to grant `READ_WRITE` or `READ_ONLY` access to team members.
 - **`EnterpriseChartWorkspace`**: Full-screen canvas workspace managing chart loading, two-stage envelope decryption, automatic dirty state detection, and optimistic concurrency version tracking.
+
+#### 3. Accessible Dialog System (`useAccessibleModal`)
+- All enterprise modal dialogues and overlay surfaces utilize the `useAccessibleModal` hook:
+  - **WAI-ARIA Conformance**: Enforces standard `role="dialog"`, `aria-modal="true"`, `aria-labelledby`, and `aria-describedby` labeling.
+  - **Focus Trapping**: Automatically traps keyboard navigation (Tab / Shift+Tab) within the active modal boundary and restores focus to trigger elements upon dismissal.
+  - **Keyboard & Backdrop Safeguards**: Handles `Escape` key dismissal with safe guards that prevent premature closing or backdrop dismissal while asynchronous network mutations are in-flight.
+
+#### 4. Enterprise State Hardening (`useEnterpriseStore`)
+- **Optimistic Chart Summaries**: Employs optimistic UI caching (`buildOptimisticChartSummary`) for instantaneous dashboard feedback during chart creation.
+- **Atomic Concurrency Handling**: Maps backend `409 Conflict` responses into user-friendly `VERSION_CONFLICT` indicators, preventing accidental overwrite of diagrams concurrently edited by team members.
+- **Cognitive Complexity Discipline**: Decomposes store actions into single-purpose helper functions keeping cognitive complexity `< 15` per function.
+
+#### 5. Prominent Environment Banner (`<EnvironmentBanner />`)
+- Prominent top-edge banner rendered at the application root (`App.tsx`) across all views:
+  - **Local Testing**: High-visibility amber banner indicating `LOCAL TESTING ENVIRONMENT — Non-Production Instance (Zero Telemetry)`.
+  - **Staging**: Distinct purple banner indicating `STAGING ENVIRONMENT — Non-Production Instance (Zero Telemetry)`.
+  - **Production**: Renders `null` (zero visual footprint).
+  - Dynamically queries `/api/v1/system/environment` with graceful fallback to Vite environment configuration.
 
 ---
 
@@ -108,6 +126,7 @@ frontend/
 ├── src/
 │   ├── api/                    # Typed backend API client & error types
 │   ├── components/             # Reusable enterprise UI components & modals
+│   │   ├── common/             # Accessible modals & overlays (EnvironmentBanner, useAccessibleModal, VaultLoadingOverlay)
 │   │   ├── AdminTeamModal.tsx
 │   │   ├── ManageChartAccessModal.tsx
 │   │   └── ...
