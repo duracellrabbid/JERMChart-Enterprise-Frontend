@@ -65,4 +65,15 @@ describe('ClaimOnboardingCard', () => {
       expect(screen.getByRole('alert')).toHaveTextContent(/VERIFICATION_TOKEN_EXPIRED/i);
     });
   });
+
+  it('displays fallback message if error object has neither detail nor message', async () => {
+    vi.mocked(enterpriseApi.verifyEnterpriseMutation).mockRejectedValueOnce({});
+
+    render(<ClaimOnboardingCard token="expired-token" onComplete={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: /Confirm & Activate Enterprise/i }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent(/Verification token is invalid or has expired\./i);
+    });
+  });
 });
