@@ -29,4 +29,17 @@ describe('Dual MPA Entrypoint & Anti-Crawling Configuration', () => {
     expect(content).toContain('superAdmin');
     expect(content).toContain('super-admin.html');
   });
+
+  it('configures nginx with prefix location /super-admin to support subpaths', () => {
+    const nginxPath = path.resolve(rootDir, 'nginx.conf');
+    const content = fs.readFileSync(nginxPath, 'utf-8');
+    expect(content.includes('location /super-admin {')).toBe(true);
+    expect(content.includes('location = /super-admin {')).toBe(false);
+  });
+
+  it('configures vite dev server with super-admin rewrite middleware', () => {
+    const viteConfigPath = path.resolve(rootDir, 'vite.config.ts');
+    const content = fs.readFileSync(viteConfigPath, 'utf-8');
+    expect(content.includes('super-admin-dev-rewrite')).toBe(true);
+  });
 });

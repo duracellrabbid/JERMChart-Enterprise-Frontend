@@ -4,13 +4,29 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import path from 'node:path';
 
+function superAdminDevRewritePlugin() {
+  return {
+    name: 'super-admin-dev-rewrite',
+    configureServer(server: any) {
+      server.middlewares.use((req: any, _res: any, next: () => void) => {
+        if (req.url && (req.url === '/super-admin' || req.url.startsWith('/super-admin/'))) {
+          const queryIdx = req.url.indexOf('?');
+          const query = queryIdx !== -1 ? req.url.slice(queryIdx) : '';
+          req.url = `/super-admin.html${query}`;
+        }
+        next();
+      });
+    },
+  };
+}
+
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, import.meta.dirname, '');
   const port = Number(env.VITE_PORT) || 5173;
   const apiProxyTarget = env.VITE_API_PROXY_TARGET || 'http://localhost:8000';
 
   return {
-    plugins: [react(), tailwindcss()],
+    plugins: [react(), tailwindcss(), superAdminDevRewritePlugin()],
     resolve: {
       alias: [
         { find: '@client', replacement: path.resolve(import.meta.dirname, 'client/src') },
