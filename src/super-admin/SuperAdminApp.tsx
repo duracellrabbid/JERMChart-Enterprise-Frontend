@@ -21,10 +21,18 @@ export const SuperAdminApp: React.FC = () => {
   const fetchAuditLogs = useSuperAdminStore((s) => s.fetchAuditLogs);
 
   useEffect(() => {
+    const token = new URLSearchParams(window.location.search).get('token');
+    if (token) {
+      if (authStage === 'credentials') {
+        resetAuthStage('email_pending');
+      }
+      return;
+    }
+
     if (authStage === 'credentials') {
       void checkSession();
     }
-  }, [authStage, checkSession]);
+  }, [authStage, checkSession, resetAuthStage]);
 
   useEffect(() => {
     if (authStage === 'authenticated') {
