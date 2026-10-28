@@ -12,6 +12,7 @@ import type {
   TotpSetupResponse,
   TotpVerifyResponse,
   UsersListResponse,
+  VerifyMutationResponse,
 } from '../types/enterprise';
 
 export class ApiError extends Error {
@@ -97,6 +98,13 @@ export async function verifyTotp(code: string): Promise<TotpVerifyResponse> {
   return apiFetch<TotpVerifyResponse>('/api/v1/auth/totp/verify', {
     method: 'POST',
     body: JSON.stringify({ code }),
+  });
+}
+
+export async function verifyEnterpriseMutation(token: string): Promise<VerifyMutationResponse> {
+  return apiFetch<VerifyMutationResponse>('/api/v1/enterprise/verify-mutation', {
+    method: 'POST',
+    body: JSON.stringify({ token }),
   });
 }
 

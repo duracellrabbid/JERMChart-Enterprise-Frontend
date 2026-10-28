@@ -62,3 +62,11 @@ export interface UsersListResponse {
   users: EnterpriseUser[];
   admin_count: number;
 }
+
+export interface VerifyMutationResponse {
+  status: string;
+  enterprise_id: string;
+  organization_id?: string;
+  main_admin_id?: string;
+  message: string;
+}

@@ -16,6 +16,7 @@ import {
   updateAssignments,
   deleteChart,
   getSystemEnvironment,
+  verifyEnterpriseMutation,
   ApiError,
 } from '../../services/enterpriseApi';
 
@@ -222,6 +223,30 @@ describe('enterpriseApi service', () => {
     expect(sysEnv.label).toBe('Local Testing');
   });
 
+  it('verifyEnterpriseMutation calls /api/v1/enterprise/verify-mutation with token and returns response', async () => {
+    const mockResponse = {
+      status: 'success',
+      enterprise_id: 'ent_123',
+      organization_id: 'org_123',
+      main_admin_id: 'usr_admin',
+      message: 'Enterprise onboarding confirmed successfully',
+    };
+
+    vi.mocked(global.fetch).mockResolvedValueOnce({
+      ok: true,
+      json: async () => mockResponse,
+    } as any);
+
+    const res = await verifyEnterpriseMutation('token_abc_123');
+    expect(res).toEqual(mockResponse);
+    expect(global.fetch).toHaveBeenCalledWith('/api/v1/enterprise/verify-mutation', expect.objectContaining({
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: 'token_abc_123' }),
+    }));
+  });
+
   it('handles 204 No Content response properly', async () => {
     vi.mocked(global.fetch).mockResolvedValueOnce({
       ok: true,
@@ -326,5 +351,32 @@ describe('enterpriseApi service', () => {
     } catch (err: any) {
       expect(err.message).toBe('Bad Request');
     }
+  });
+
+  it('verifyEnterpriseMutation posts token to /api/v1/enterprise/verify-mutation', async () => {
+    const mockResponse = {
+      status: 'COMMITTED',
+      enterprise_id: 'ent_123',
+      organization_id: 'org_123',
+      main_admin_id: 'usr_123',
+      message: 'Enterprise onboarding verified and committed.',
+    };
+    vi.mocked(global.fetch).mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: async () => mockResponse,
+    } as any);
+
+    const res = await verifyEnterpriseMutation('valid_onboard_token');
+
+    expect(global.fetch).toHaveBeenCalledWith('/api/v1/enterprise/verify-mutation', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      credentials: 'include',
+      body: JSON.stringify({ token: 'valid_onboard_token' }),
+    });
+    expect(res).toEqual(mockResponse);
   });
 });
