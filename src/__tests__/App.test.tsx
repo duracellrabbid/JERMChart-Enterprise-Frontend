@@ -136,4 +136,36 @@ describe('Root Enterprise App Routing & MFA Gate', () => {
       expect(screen.getByText(/Verifying Enterprise Session/i)).toBeInTheDocument();
     });
   });
+
+  it('renders ClaimOnboardingCard when path is /enterprise/claim-onboarding and transitions to login on completion', async () => {
+    vi.mocked(enterpriseApi.getMe).mockRejectedValueOnce(new Error('401'));
+    vi.mocked(enterpriseApi.verifyEnterpriseMutation).mockResolvedValueOnce({
+      status: 'COMMITTED',
+      enterprise_id: 'ent_1',
+      message: 'Onboarded',
+    });
+
+    window.history.pushState({}, '', '/enterprise/claim-onboarding?token=onboard_test_token');
+    try {
+      render(<App />);
+      await waitFor(() => {
+        expect(screen.getByText(/Confirm Enterprise Onboarding/i)).toBeInTheDocument();
+      });
+      const confirmBtn = screen.getByRole('button', { name: /Confirm & Activate Enterprise/i });
+      fireEvent.click(confirmBtn);
+
+      await waitFor(() => {
+        expect(screen.getByText(/Enterprise Activated Successfully/i)).toBeInTheDocument();
+      });
+
+      fireEvent.click(screen.getByRole('button', { name: /Proceed to Sign In/i }));
+
+      // After completing onboarding, the app should seamlessly display the Login form
+      await waitFor(() => {
+        expect(screen.getByLabelText(/Enterprise Email/i)).toBeInTheDocument();
+      });
+    } finally {
+      window.history.pushState({}, '', '/');
+    }
+  });
 });

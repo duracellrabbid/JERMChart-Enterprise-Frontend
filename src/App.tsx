@@ -8,9 +8,18 @@ import React, { useEffect } from 'react';
 import { useEnterpriseStore } from './store/useEnterpriseStore';
 import { LoginPage } from './components/auth/LoginPage';
 import { MfaChallengePage } from './components/auth/MfaChallengePage';
+import { ClaimOnboardingCard } from './components/auth/ClaimOnboardingCard';
 import { EnterpriseDashboard } from './components/dashboard/EnterpriseDashboard';
 import { EnterpriseChartWorkspace } from './components/editor/EnterpriseChartWorkspace';
 import { EnvironmentBanner } from './components/common/EnvironmentBanner';
+
+function isEnterpriseClaimPath(pathname: string): boolean {
+  return pathname.startsWith('/enterprise/claim-onboarding') || pathname.startsWith('/enterprise/confirm-update');
+}
+
+function parseTokenFromSearch(): string | null {
+  return new URLSearchParams(window.location.search).get('token');
+}
 
 export const App: React.FC = () => {
   const sessionState = useEnterpriseStore((state) => state.sessionState);
@@ -19,11 +28,31 @@ export const App: React.FC = () => {
   const checkSession = useEnterpriseStore((state) => state.checkSession);
   const completeMfaEnrollment = useEnterpriseStore((state) => state.completeMfaEnrollment);
 
+  const [claimCompleted, setClaimCompleted] = React.useState(false);
+  const isClaimRoute = !claimCompleted && isEnterpriseClaimPath(window.location.pathname);
+  const claimToken = parseTokenFromSearch();
+
   useEffect(() => {
     void checkSession();
   }, [checkSession]);
 
   const renderContent = () => {
+    if (isClaimRoute && claimToken) {
+      return (
+        <div className="flex min-h-screen w-full items-center justify-center bg-[#07090e] px-4 py-12 text-slate-100">
+          <div className="w-full max-w-md rounded-sm border border-[#1e2638] bg-[#0c1017] p-8 shadow-2xl">
+            <ClaimOnboardingCard
+              token={claimToken}
+              onComplete={() => {
+                window.history.pushState({}, '', '/');
+                setClaimCompleted(true);
+              }}
+            />
+          </div>
+        </div>
+      );
+    }
+
     if (sessionState === 'unauthenticated') {
       return <LoginPage />;
     }
