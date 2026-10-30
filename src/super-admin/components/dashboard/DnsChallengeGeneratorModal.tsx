@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { X, Globe, Copy, Check, AlertCircle, ArrowRight, ShieldAlert } from 'lucide-react';
+import { X, Globe, Copy, Check, ArrowRight, ShieldAlert } from 'lucide-react';
 import { isPublicEmailDomain } from '../../../utils/domainUtils';
 import * as superAdminApi from '../../services/superAdminApi';
 import type { DnsChallengeInfoResponse } from '../../types/superAdmin';
@@ -27,7 +27,6 @@ export const DnsChallengeGeneratorModal: React.FC<DnsChallengeGeneratorModalProp
       setChallengeData(null);
       setError(null);
       setCopiedField(null);
-      return;
     }
   }, [isOpen]);
 
