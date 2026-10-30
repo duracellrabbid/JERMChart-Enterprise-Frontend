@@ -4,11 +4,16 @@ import { useSuperAdminStore } from '../../store/useSuperAdminStore';
 import { EnterpriseRosterView } from './EnterpriseRosterView';
 import { AuditLedgerView } from './AuditLedgerView';
 import { OnboardEnterpriseModal } from './OnboardEnterpriseModal';
+import { DnsPreflightGateModal } from './DnsPreflightGateModal';
+import { DnsChallengeGeneratorModal } from './DnsChallengeGeneratorModal';
 import type { OnboardEnterprisePayload } from '../../types/superAdmin';
 
 export const SuperAdminDashboard: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'tenants' | 'audit'>('tenants');
+  const [isPreflightOpen, setIsPreflightOpen] = useState(false);
+  const [isChallengeOpen, setIsChallengeOpen] = useState(false);
   const [isOnboardOpen, setIsOnboardOpen] = useState(false);
+  const [prefilledDomain, setPrefilledDomain] = useState('');
 
   const adminProfile = useSuperAdminStore((s) => s.adminProfile);
   const enterprises = useSuperAdminStore((s) => s.enterprises);
@@ -108,7 +113,7 @@ export const SuperAdminDashboard: React.FC = () => {
           <EnterpriseRosterView
             enterprises={enterprises}
             isLoading={isLoading}
-            onOpenOnboard={() => setIsOnboardOpen(true)}
+            onOpenOnboard={() => setIsPreflightOpen(true)}
             onCancelMutation={cancelMutation}
           />
         )}
@@ -122,12 +127,42 @@ export const SuperAdminDashboard: React.FC = () => {
         )}
       </main>
 
+      {/* Preflight DNS Check Modal */}
+      <DnsPreflightGateModal
+        isOpen={isPreflightOpen}
+        onClose={() => setIsPreflightOpen(false)}
+        onSelectNo={() => {
+          setIsPreflightOpen(false);
+          setIsChallengeOpen(true);
+        }}
+        onSelectYes={() => {
+          setIsPreflightOpen(false);
+          setPrefilledDomain('');
+          setIsOnboardOpen(true);
+        }}
+      />
+
+      {/* DNS Challenge Generator Modal */}
+      <DnsChallengeGeneratorModal
+        isOpen={isChallengeOpen}
+        onClose={() => setIsChallengeOpen(false)}
+        onProceedToOnboard={(domain) => {
+          setIsChallengeOpen(false);
+          setPrefilledDomain(domain);
+          setIsOnboardOpen(true);
+        }}
+      />
+
       {/* Onboarding Modal */}
       <OnboardEnterpriseModal
         isOpen={isOnboardOpen}
         isLoading={isLoading}
         errorMessage={storeError}
-        onClose={() => setIsOnboardOpen(false)}
+        initialDomain={prefilledDomain}
+        onClose={() => {
+          setIsOnboardOpen(false);
+          setPrefilledDomain('');
+        }}
         onSubmit={handleOnboardSubmit}
       />
     </div>

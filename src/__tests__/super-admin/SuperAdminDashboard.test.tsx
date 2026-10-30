@@ -76,15 +76,27 @@ describe('SuperAdminDashboard and SuperAdminApp', () => {
 
       render(<SuperAdminDashboard />);
 
+      // Step 1: Click "Onboard Enterprise" -> opens Preflight Modal
       fireEvent.click(screen.getByRole('button', { name: /Onboard Enterprise/i }));
-      expect(screen.getByRole('dialog')).toBeInTheDocument();
+      expect(screen.getByText(/Enterprise DNS Configuration Check/i)).toBeInTheDocument();
+
+      // Close preflight
+      fireEvent.click(screen.getByLabelText('Close'));
+      expect(screen.queryByText(/Enterprise DNS Configuration Check/i)).not.toBeInTheDocument();
+
+      // Step 2: Open preflight and proceed with "Yes, proceed to onboarding"
+      fireEvent.click(screen.getByRole('button', { name: /Onboard Enterprise/i }));
+      fireEvent.click(screen.getByRole('button', { name: /Yes, proceed to onboarding/i }));
+      expect(screen.getByText(/Stage New Enterprise Onboarding/i)).toBeInTheDocument();
 
       // Test cancel/close modal
       fireEvent.click(screen.getByRole('button', { name: /Cancel/i }));
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(screen.queryByText(/Stage New Enterprise Onboarding/i)).not.toBeInTheDocument();
 
-      // Re-open and submit
+      // Re-open via preflight and submit form
       fireEvent.click(screen.getByRole('button', { name: /Onboard Enterprise/i }));
+      fireEvent.click(screen.getByRole('button', { name: /Yes, proceed to onboarding/i }));
+
       fireEvent.change(screen.getByLabelText(/Enterprise Legal Name/i), { target: { value: 'Beta Holdings' } });
       fireEvent.change(screen.getByLabelText(/Corporate Email Domain/i), { target: { value: 'betaholdings.com' } });
       fireEvent.change(screen.getByLabelText(/Operating Address/i), { target: { value: '100 Main St' } });
@@ -99,6 +111,41 @@ describe('SuperAdminDashboard and SuperAdminApp', () => {
       await waitFor(() => {
         expect(superAdminApi.onboardEnterprise).toHaveBeenCalled();
       });
+    });
+
+    it('navigates through DNS Challenge Generator to Onboard modal with pre-filled domain', async () => {
+      vi.spyOn(superAdminApi, 'getDnsChallengeInfo').mockResolvedValueOnce({
+        domain: 'prefilledcorp.com',
+        record_type: 'TXT',
+        host: '_jermchart-challenge.prefilledcorp.com',
+        value: 'jermchart-verification=token456',
+        prefix: 'jermchart',
+      });
+
+      useSuperAdminStore.setState({
+        authStage: 'authenticated',
+        adminProfile: { id: 'admin-1', email: 'admin@jermchart.local', role: 'super_admin', is_active: true },
+        enterprises: [],
+      });
+
+      render(<SuperAdminDashboard />);
+
+      fireEvent.click(screen.getByRole('button', { name: /Onboard Enterprise/i }));
+      fireEvent.click(screen.getByRole('button', { name: /No, generate DNS record/i }));
+
+      expect(screen.getByText(/Generate Enterprise DNS Challenge/i)).toBeInTheDocument();
+
+      const domainInput = screen.getByPlaceholderText('acmefiduciary.com');
+      fireEvent.change(domainInput, { target: { value: 'prefilledcorp.com' } });
+
+      await waitFor(() => {
+        expect(screen.getByText('_jermchart-challenge.prefilledcorp.com')).toBeInTheDocument();
+      });
+
+      fireEvent.click(screen.getByRole('button', { name: /Proceed to Onboarding/i }));
+
+      expect(screen.getByText(/Stage New Enterprise Onboarding/i)).toBeInTheDocument();
+      expect(screen.getByLabelText(/Corporate Email Domain/i)).toHaveValue('prefilledcorp.com');
     });
 
     it('supports cancelling staged pending mutations with TOTP and dismiss button', async () => {
@@ -154,6 +201,7 @@ describe('SuperAdminDashboard and SuperAdminApp', () => {
 
       render(<SuperAdminDashboard />);
       fireEvent.click(screen.getByRole('button', { name: /Onboard Enterprise/i }));
+      fireEvent.click(screen.getByRole('button', { name: /Yes, proceed to onboarding/i }));
       expect(screen.getByRole('alert')).toHaveTextContent('DUPLICATE_DOMAIN_ERROR');
     });
 
