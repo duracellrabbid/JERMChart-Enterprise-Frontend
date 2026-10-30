@@ -167,6 +167,64 @@ describe('superAdminApi client service', () => {
     }));
   });
 
+  it('getDnsChallengeInfo queries /dns-challenge-info with encoded domain', async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        domain: 'acmeglobal.com',
+        record_type: 'TXT',
+        host: '_jermchart-challenge.acmeglobal.com',
+        value: 'jermchart-verification=token123',
+        prefix: 'jermchart',
+      }),
+    });
+
+    const res = await superAdminApi.getDnsChallengeInfo('acmeglobal.com');
+    expect(res.host).toBe('_jermchart-challenge.acmeglobal.com');
+    expect(global.fetch).toHaveBeenCalledWith(
+      '/api/v1/super-admin/enterprises/dns-challenge-info?domain=acmeglobal.com',
+      expect.any(Object)
+    );
+  });
+
+  it('onboardEnterprise passes dev_mock_dns_record when provided', async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 201,
+      json: async () => ({
+        id: 'ent-new',
+        status: 'PENDING_VERIFICATION',
+      }),
+    });
+
+    const payload = {
+      name: 'Alpha Trust',
+      domain: 'alphatrust.com',
+      operating_address: '100 Wall St, New York, NY',
+      billing_address: '100 Wall St, New York, NY',
+      billing_email: 'billing@alphatrust.com',
+      main_admin_name: 'John Alpha',
+      main_admin_email: 'admin@alphatrust.com',
+      dev_mock_dns_record: 'jermchart-verification=token123',
+    };
+
+    await superAdminApi.onboardEnterprise(payload, '123456');
+    expect(global.fetch).toHaveBeenCalledWith('/api/v1/super-admin/enterprises/onboard', expect.objectContaining({
+      method: 'POST',
+      body: JSON.stringify({
+        totp_code: '123456',
+        name: 'Alpha Trust',
+        operating_address: '100 Wall St, New York, NY',
+        billing_physical_address: '100 Wall St, New York, NY',
+        billing_email: 'billing@alphatrust.com',
+        main_admin_name: 'John Alpha',
+        main_admin_email: 'admin@alphatrust.com',
+        dev_mock_dns_record: 'jermchart-verification=token123',
+      }),
+    }));
+  });
+
   it('cancelPendingMutation calls cancel endpoint with reason and totp', async () => {
     global.fetch = vi.fn().mockResolvedValue({
       ok: true,

@@ -67,6 +67,14 @@ export interface AuditLogSummary {
   details?: Record<string, any>;
 }
 
+export interface DnsChallengeInfoResponse {
+  domain: string;
+  record_type: 'TXT';
+  host: string;
+  value: string;
+  prefix: string;
+}
+
 export interface OnboardEnterprisePayload {
   name: string;
   domain: string;
@@ -75,4 +83,5 @@ export interface OnboardEnterprisePayload {
   billing_email: string;
   main_admin_name: string;
   main_admin_email: string;
+  dev_mock_dns_record?: string;
 }

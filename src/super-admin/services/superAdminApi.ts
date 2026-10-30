@@ -6,6 +6,7 @@
 
 import type {
   AuditLogSummary,
+  DnsChallengeInfoResponse,
   EnterpriseSummaryItem,
   OnboardEnterprisePayload,
   SuperAdminEmailVerifyResponse,
@@ -120,6 +121,12 @@ export async function listEnterprises(): Promise<EnterpriseSummaryItem[]> {
   return res.enterprises || [];
 }
 
+export async function getDnsChallengeInfo(domain: string): Promise<DnsChallengeInfoResponse> {
+  return superAdminFetch<DnsChallengeInfoResponse>(
+    `/api/v1/super-admin/enterprises/dns-challenge-info?domain=${encodeURIComponent(domain)}`
+  );
+}
+
 export async function onboardEnterprise(
   payload: OnboardEnterprisePayload,
   totpCode: string
@@ -134,6 +141,7 @@ export async function onboardEnterprise(
       billing_email: payload.billing_email,
       main_admin_name: payload.main_admin_name,
       main_admin_email: payload.main_admin_email,
+      dev_mock_dns_record: payload.dev_mock_dns_record || undefined,
     }),
   });
 }
