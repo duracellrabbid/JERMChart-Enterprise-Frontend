@@ -163,7 +163,7 @@ describe('Auth UI Components (TDD)', () => {
       vi.mocked(enterpriseApi.setupTotp).mockResolvedValueOnce({
         provisioning_uri: 'otpauth://totp/JERMChart:user@acme.com?secret=SECRET32BASEKEY',
         secret: 'SECRET32BASEKEY',
-        qr_code_svg: '<svg xmlns="http://www.w3.org/2000/svg" class="segno"><path d="M0 0h1v1H0z"/></svg>',
+        qr_code_svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 49 49" class="segno"><path fill="#fff" d="M0 0h49v49h-49z"/><path d="M0 0h1v1H0z"/></svg>',
       });
 
       // Mock navigator.clipboard

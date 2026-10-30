@@ -54,11 +54,11 @@ export const TotpEnrollmentView: React.FC<TotpEnrollmentViewProps> = ({
       </div>
 
       {setupData?.qr_code_svg && (
-        <div className="flex flex-col items-center justify-center p-3 bg-white rounded-sm border border-slate-700 shadow-inner">
+        <div className="flex flex-col items-center justify-center p-3 bg-white rounded-sm border border-slate-700 shadow-sm">
           <div
             role="img"
             aria-label="TOTP Authenticator QR Code"
-            className="w-44 h-44 flex items-center justify-center [&>svg]:w-full [&>svg]:h-full"
+            className="w-48 h-48 flex items-center justify-center [&>svg]:w-full [&>svg]:h-full [&>svg]:block"
             dangerouslySetInnerHTML={{ __html: setupData.qr_code_svg }}
           />
           <span className="mt-1.5 text-[11px] font-semibold text-slate-800 tracking-wide">
