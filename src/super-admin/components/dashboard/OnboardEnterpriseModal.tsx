@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { X, Building2, KeyRound, ShieldAlert, Terminal, Wand2 } from 'lucide-react';
 import type { OnboardEnterprisePayload } from '../../types/superAdmin';
-import { isPublicEmailDomain } from '../../../utils/domainUtils';
+import { extractEmailDomain, isPublicEmailDomain } from '../../../utils/domainUtils';
 import * as superAdminApi from '../../services/superAdminApi';
 
 export interface OnboardEnterpriseModalProps {
@@ -54,7 +54,16 @@ export const OnboardEnterpriseModal: React.FC<OnboardEnterpriseModalProps> = ({
     return null;
   }
 
-  const isPublicDomain = isPublicEmailDomain(domain);
+  const cleanCorporateDomain = domain.trim().toLowerCase();
+  const adminEmailDomain = extractEmailDomain(mainAdminEmail);
+  const isPublicDomain = isPublicEmailDomain(cleanCorporateDomain);
+  const isAdminEmailPublic = isPublicEmailDomain(adminEmailDomain);
+  const isAdminEmailDomainMismatch = Boolean(
+    cleanCorporateDomain &&
+    adminEmailDomain &&
+    adminEmailDomain !== cleanCorporateDomain
+  );
+  const isSubmitDisabled = isPublicDomain || isAdminEmailPublic || isAdminEmailDomainMismatch;
   const isNonProduction = import.meta.env.MODE !== 'production';
 
   const handleAutoFillDns = async () => {
@@ -75,7 +84,7 @@ export const OnboardEnterpriseModal: React.FC<OnboardEnterpriseModalProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isPublicDomain) {
+    if (isSubmitDisabled) {
       return;
     }
 
@@ -220,8 +229,24 @@ export const OnboardEnterpriseModal: React.FC<OnboardEnterpriseModalProps> = ({
                 value={mainAdminEmail}
                 onChange={(e) => setMainAdminEmail(e.target.value)}
                 required
-                className="w-full rounded-sm border border-[#1e2638] bg-[#07090e] px-2.5 py-1.5 text-xs text-slate-100 focus:border-amber-500 focus:outline-none"
+                className={`w-full rounded-sm border bg-[#07090e] px-2.5 py-1.5 text-xs text-slate-100 focus:outline-none ${
+                  isAdminEmailPublic || isAdminEmailDomainMismatch
+                    ? 'border-rose-700 focus:border-rose-500'
+                    : 'border-[#1e2638] focus:border-amber-500'
+                }`}
               />
+              {isAdminEmailPublic && (
+                <p className="mt-1 flex items-center gap-1 text-[11px] text-rose-400">
+                  <ShieldAlert className="h-3 w-3 shrink-0" />
+                  <span>Main Admin Email cannot use a public consumer domain.</span>
+                </p>
+              )}
+              {!isAdminEmailPublic && isAdminEmailDomainMismatch && (
+                <p className="mt-1 flex items-center gap-1 text-[11px] text-amber-400">
+                  <ShieldAlert className="h-3 w-3 shrink-0" />
+                  <span>Main Admin Email domain must match corporate domain ({cleanCorporateDomain}).</span>
+                </p>
+              )}
             </div>
           </div>
 
@@ -294,7 +319,7 @@ export const OnboardEnterpriseModal: React.FC<OnboardEnterpriseModalProps> = ({
             </button>
             <button
               type="submit"
-              disabled={isLoading || totpCode.length !== 6 || isPublicDomain}
+              disabled={isLoading || totpCode.length !== 6 || isSubmitDisabled}
               className="cursor-pointer rounded-sm bg-amber-600 px-4 py-1.5 text-xs font-semibold text-[#07090e] hover:bg-amber-500 disabled:opacity-50"
             >
               {isLoading ? 'Staging...' : 'Stage Enterprise Onboarding'}

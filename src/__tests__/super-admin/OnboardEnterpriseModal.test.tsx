@@ -76,4 +76,56 @@ describe('OnboardEnterpriseModal', () => {
     fireEvent.change(screen.getByLabelText(/Corporate Email Domain/i), { target: { value: 'gmail.com' } });
     expect(screen.getByText(/Public consumer email domains cannot be registered/i)).toBeInTheDocument();
   });
+
+  it('displays error and prevents submission when admin email is from a public domain', async () => {
+    const onSubmit = vi.fn();
+    render(
+      <OnboardEnterpriseModal
+        isOpen={true}
+        isLoading={false}
+        errorMessage={null}
+        initialDomain="acmeglobal.com"
+        onClose={vi.fn()}
+        onSubmit={onSubmit}
+      />
+    );
+
+    fireEvent.change(screen.getByLabelText(/Enterprise Legal Name/i), { target: { value: 'Acme Global Corp' } });
+    fireEvent.change(screen.getByLabelText(/Operating Address/i), { target: { value: '123 Acme Way' } });
+    fireEvent.change(screen.getByLabelText(/Billing Address/i), { target: { value: '123 Acme Way' } });
+    fireEvent.change(screen.getByLabelText(/Billing Email/i), { target: { value: 'billing@acmeglobal.com' } });
+    fireEvent.change(screen.getByLabelText(/Designated Main Admin Name/i), { target: { value: 'Alice Admin' } });
+    fireEvent.change(screen.getByLabelText(/Main Admin Email/i), { target: { value: 'alice@gmail.com' } });
+    fireEvent.change(screen.getByLabelText(/Super Admin TOTP/i), { target: { value: '123456' } });
+
+    expect(screen.getByText(/Main Admin Email cannot use a public consumer domain/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Stage Enterprise/i }));
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it('displays error and prevents submission when admin email domain does not match corporate domain', async () => {
+    const onSubmit = vi.fn();
+    render(
+      <OnboardEnterpriseModal
+        isOpen={true}
+        isLoading={false}
+        errorMessage={null}
+        initialDomain="acmeglobal.com"
+        onClose={vi.fn()}
+        onSubmit={onSubmit}
+      />
+    );
+
+    fireEvent.change(screen.getByLabelText(/Enterprise Legal Name/i), { target: { value: 'Acme Global Corp' } });
+    fireEvent.change(screen.getByLabelText(/Operating Address/i), { target: { value: '123 Acme Way' } });
+    fireEvent.change(screen.getByLabelText(/Billing Address/i), { target: { value: '123 Acme Way' } });
+    fireEvent.change(screen.getByLabelText(/Billing Email/i), { target: { value: 'billing@acmeglobal.com' } });
+    fireEvent.change(screen.getByLabelText(/Designated Main Admin Name/i), { target: { value: 'Alice Admin' } });
+    fireEvent.change(screen.getByLabelText(/Main Admin Email/i), { target: { value: 'alice@otherdomain.com' } });
+    fireEvent.change(screen.getByLabelText(/Super Admin TOTP/i), { target: { value: '123456' } });
+
+    expect(screen.getByText(/Main Admin Email domain must match corporate domain/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Stage Enterprise/i }));
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
 });
