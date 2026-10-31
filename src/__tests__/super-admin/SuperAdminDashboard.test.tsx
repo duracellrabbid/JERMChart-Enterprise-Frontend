@@ -148,6 +148,23 @@ describe('SuperAdminDashboard and SuperAdminApp', () => {
       expect(screen.getByLabelText(/Corporate Email Domain/i)).toHaveValue('prefilledcorp.com');
     });
 
+    it('closes DNS Challenge Generator modal when Close is clicked', () => {
+      useSuperAdminStore.setState({
+        authStage: 'authenticated',
+        adminProfile: { id: 'admin-1', email: 'admin@jermchart.local', role: 'super_admin', is_active: true },
+        enterprises: [],
+      });
+
+      render(<SuperAdminDashboard />);
+
+      fireEvent.click(screen.getByRole('button', { name: /Onboard Enterprise/i }));
+      fireEvent.click(screen.getByRole('button', { name: /No, generate DNS record/i }));
+
+      expect(screen.getByText(/Generate Enterprise DNS Challenge/i)).toBeInTheDocument();
+      fireEvent.click(screen.getByLabelText('Close'));
+      expect(screen.queryByText(/Generate Enterprise DNS Challenge/i)).not.toBeInTheDocument();
+    });
+
     it('supports cancelling staged pending mutations with TOTP and dismiss button', async () => {
       vi.mocked(superAdminApi.cancelPendingMutation).mockResolvedValueOnce({ message: 'Cancelled' });
       vi.mocked(superAdminApi.listEnterprises).mockResolvedValueOnce([]);

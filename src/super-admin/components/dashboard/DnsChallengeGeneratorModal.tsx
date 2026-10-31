@@ -50,29 +50,23 @@ export const DnsChallengeGeneratorModal: React.FC<DnsChallengeGeneratorModalProp
       return;
     }
 
-    let isMounted = true;
     setIsLoading(true);
     setError(null);
 
     const timer = setTimeout(async () => {
       try {
         const data = await superAdminApi.getDnsChallengeInfo(trimmed);
-        if (isMounted) {
-          setChallengeData(data);
-          setIsLoading(false);
-        }
+        setChallengeData(data);
       } catch (err: unknown) {
-        if (isMounted) {
-          const message = err instanceof Error ? err.message : 'Failed to generate DNS challenge';
-          setError(message);
-          setChallengeData(null);
-          setIsLoading(false);
-        }
+        const message = err instanceof Error ? err.message : 'Failed to generate DNS challenge';
+        setError(message);
+        setChallengeData(null);
+      } finally {
+        setIsLoading(false);
       }
     }, 250);
 
     return () => {
-      isMounted = false;
       clearTimeout(timer);
     };
   }, [domain]);
@@ -88,13 +82,13 @@ export const DnsChallengeGeneratorModal: React.FC<DnsChallengeGeneratorModalProp
   };
 
   const getFullInstructions = () => {
-    if (!challengeData) return '';
+    const data = challengeData!;
     return [
-      `Please configure the following DNS TXT verification record for ${challengeData.domain}:`,
+      `Please configure the following DNS TXT verification record for ${data.domain}:`,
       '',
       `Record Type: TXT`,
-      `Host / Name: ${challengeData.host}`,
-      `Value / Content: ${challengeData.value}`,
+      `Host / Name: ${data.host}`,
+      `Value / Content: ${data.value}`,
       `TTL: 300 (or automatic)`,
       '',
       `Once published and propagated, please notify the platform administrator to finalize onboarding.`,

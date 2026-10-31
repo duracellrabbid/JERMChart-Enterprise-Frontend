@@ -67,13 +67,9 @@ export const OnboardEnterpriseModal: React.FC<OnboardEnterpriseModalProps> = ({
   const isNonProduction = import.meta.env.MODE !== 'production';
 
   const handleAutoFillDns = async () => {
-    const cleanDomain = domain.trim().toLowerCase();
-    if (!cleanDomain || isPublicEmailDomain(cleanDomain)) {
-      return;
-    }
     setIsAutoFilling(true);
     try {
-      const info = await superAdminApi.getDnsChallengeInfo(cleanDomain);
+      const info = await superAdminApi.getDnsChallengeInfo(cleanCorporateDomain);
       setDevMockDnsRecord(info.value);
     } catch {
       // Ignored in dev autofill

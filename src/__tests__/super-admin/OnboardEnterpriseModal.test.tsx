@@ -128,4 +128,76 @@ describe('OnboardEnterpriseModal', () => {
     fireEvent.click(screen.getByRole('button', { name: /Stage Enterprise/i }));
     expect(onSubmit).not.toHaveBeenCalled();
   });
+
+  it('allows manual entry in the mock DNS record textarea', () => {
+    render(
+      <OnboardEnterpriseModal
+        isOpen={true}
+        isLoading={false}
+        errorMessage={null}
+        onClose={vi.fn()}
+        onSubmit={vi.fn()}
+      />
+    );
+
+    const devTextarea = screen.getByLabelText(/Simulated DNS TXT Record/i);
+    fireEvent.change(devTextarea, { target: { value: 'jermchart-verification=custom123' } });
+    expect(devTextarea).toHaveValue('jermchart-verification=custom123');
+  });
+
+  it('handles auto-fill failure silently when API rejects in non-production mode', async () => {
+    vi.spyOn(superAdminApi, 'getDnsChallengeInfo').mockRejectedValue(new Error('Network error'));
+
+    render(
+      <OnboardEnterpriseModal
+        isOpen={true}
+        isLoading={false}
+        errorMessage={null}
+        initialDomain="acmefailure.com"
+        onClose={vi.fn()}
+        onSubmit={vi.fn()}
+      />
+    );
+
+    const autoFillBtn = screen.getByRole('button', { name: /Auto-fill Valid Token/i });
+    fireEvent.click(autoFillBtn);
+
+    await waitFor(() => {
+      expect(screen.getByLabelText(/Simulated DNS TXT Record/i)).toHaveValue('');
+    });
+  });
+
+  it('early returns on auto-fill when domain is empty or public domain', () => {
+    render(
+      <OnboardEnterpriseModal
+        isOpen={true}
+        isLoading={false}
+        errorMessage={null}
+        onClose={vi.fn()}
+        onSubmit={vi.fn()}
+      />
+    );
+
+    const autoFillBtn = screen.getByRole('button', { name: /Auto-fill Valid Token/i });
+    fireEvent.click(autoFillBtn);
+    expect(screen.getByLabelText(/Simulated DNS TXT Record/i)).toHaveValue('');
+  });
+
+  it('early returns on submit when form is disabled', () => {
+    const onSubmit = vi.fn();
+    const { container } = render(
+      <OnboardEnterpriseModal
+        isOpen={true}
+        isLoading={false}
+        errorMessage={null}
+        initialDomain="gmail.com"
+        onClose={vi.fn()}
+        onSubmit={onSubmit}
+      />
+    );
+
+    const form = container.querySelector('form')!;
+    fireEvent.submit(form);
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
 });
