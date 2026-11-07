@@ -52,10 +52,31 @@ export default defineConfig(({ mode }) => {
       },
     },
     build: {
+      chunkSizeWarningLimit: 1500,
       rollupOptions: {
         input: {
           main: path.resolve(import.meta.dirname, 'index.html'),
           superAdmin: path.resolve(import.meta.dirname, 'super-admin.html'),
+        },
+        output: {
+          manualChunks(id) {
+            if (!id.includes('node_modules')) {
+              return undefined;
+            }
+            if (id.includes('heic2any')) {
+              return 'vendor-heic';
+            }
+            if (id.includes('xlsx')) {
+              return 'vendor-excel';
+            }
+            if (id.includes('jspdf') || id.includes('pptxgenjs') || id.includes('html2canvas')) {
+              return 'vendor-export';
+            }
+            if (id.includes('@xyflow') || id.includes('@dagrejs')) {
+              return 'vendor-diagram';
+            }
+            return undefined;
+          },
         },
       },
     },

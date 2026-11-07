@@ -30,6 +30,16 @@ describe('Dual MPA Entrypoint & Anti-Crawling Configuration', () => {
     expect(content).toContain('super-admin.html');
   });
 
+  it('configures vite chunking strategy and warning limit for vendor dependencies', () => {
+    const viteConfigPath = path.resolve(rootDir, 'vite.config.ts');
+    const content = fs.readFileSync(viteConfigPath, 'utf-8');
+    expect(content).toContain('chunkSizeWarningLimit: 1500');
+    expect(content).toContain('vendor-heic');
+    expect(content).toContain('vendor-excel');
+    expect(content).toContain('vendor-export');
+    expect(content).toContain('vendor-diagram');
+  });
+
   it('configures nginx with prefix location /super-admin to support subpaths', () => {
     const nginxPath = path.resolve(rootDir, 'nginx.conf');
     const content = fs.readFileSync(nginxPath, 'utf-8');
