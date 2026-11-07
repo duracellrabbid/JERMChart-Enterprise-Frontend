@@ -13,6 +13,14 @@ import type {
   TotpVerifyResponse,
   UsersListResponse,
   VerifyMutationResponse,
+  EnterpriseLlmConfig,
+  EnterpriseLlmConfigUpdatePayload,
+  EnterpriseLlmStatus,
+  EnterpriseOllamaModelItem,
+  EnterpriseLlmTestPayload,
+  EnterpriseLlmTestResponse,
+  EnterpriseOcrAnalyzePayload,
+  EnterpriseOcrAnalyzeResponse,
 } from '../types/enterprise';
 
 export class ApiError extends Error {
@@ -222,3 +230,60 @@ export interface SystemEnvironmentResponse {
 export async function getSystemEnvironment(): Promise<SystemEnvironmentResponse> {
   return apiFetch<SystemEnvironmentResponse>('/api/v1/system/environment');
 }
+
+// --- Enterprise LLM & Vision OCR Endpoints ---
+
+export async function getLlmConfig(): Promise<EnterpriseLlmConfig> {
+  return apiFetch<EnterpriseLlmConfig>('/api/v1/llm-config');
+}
+export const fetchOrganizationLlmConfig = getLlmConfig;
+
+export async function updateLlmConfig(
+  payload: EnterpriseLlmConfigUpdatePayload
+): Promise<EnterpriseLlmConfig> {
+  return apiFetch<EnterpriseLlmConfig>('/api/v1/llm-config', {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  });
+}
+export const updateOrganizationLlmConfig = updateLlmConfig;
+
+export async function fetchEnterpriseOllamaModels(
+  url?: string
+): Promise<EnterpriseOllamaModelItem[]> {
+  const res = await apiFetch<{ models: EnterpriseOllamaModelItem[] }>(
+    '/api/v1/llm-config/ollama/models',
+    {
+      method: 'POST',
+      body: JSON.stringify({ url }),
+    }
+  );
+  return res.models || [];
+}
+export const fetchOllamaModels = fetchEnterpriseOllamaModels;
+
+export async function testEnterpriseLlmConnection(
+  payload: EnterpriseLlmTestPayload
+): Promise<EnterpriseLlmTestResponse> {
+  return apiFetch<EnterpriseLlmTestResponse>('/api/v1/llm-config/test', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+export const testLlmConnection = testEnterpriseLlmConnection;
+
+export async function getLlmConfigStatus(): Promise<EnterpriseLlmStatus> {
+  return apiFetch<EnterpriseLlmStatus>('/api/v1/llm-config/status');
+}
+export const fetchEnterpriseOcrStatus = getLlmConfigStatus;
+
+export async function analyzeOcrImage(
+  payload: EnterpriseOcrAnalyzePayload
+): Promise<EnterpriseOcrAnalyzeResponse> {
+  return apiFetch<EnterpriseOcrAnalyzeResponse>('/api/v1/ocr/analyze', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+export const analyzeEnterpriseOcr = analyzeOcrImage;
+

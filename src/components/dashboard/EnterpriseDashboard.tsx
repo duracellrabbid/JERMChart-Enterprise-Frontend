@@ -16,6 +16,7 @@ import {
   X,
   ExternalLink,
   Loader2,
+  Cpu,
 } from 'lucide-react';
 import type { ChartSummaryItem, EnterpriseUser } from '../../types/enterprise';
 import { useEnterpriseStore } from '../../store/useEnterpriseStore';
@@ -23,6 +24,7 @@ import { useAccessibleModal } from '../common/useAccessibleModal';
 import { VaultLoadingOverlay } from '../common/VaultLoadingOverlay';
 import { AdminTeamModal } from './AdminTeamModal';
 import { ManageChartAccessModal } from './ManageChartAccessModal';
+import { AdminLlmConfigModal } from './AdminLlmConfigModal';
 
 interface DashboardHeaderProps {
   currentUser: EnterpriseUser | null;
@@ -75,6 +77,7 @@ interface DashboardActionBarProps {
   adminCount: number;
   onOpenCreate: () => void;
   onOpenTeam: () => void;
+  onOpenLlmConfig: () => void;
 }
 
 const DashboardActionBar: React.FC<DashboardActionBarProps> = ({
@@ -82,6 +85,7 @@ const DashboardActionBar: React.FC<DashboardActionBarProps> = ({
   adminCount,
   onOpenCreate,
   onOpenTeam,
+  onOpenLlmConfig,
 }) => {
   return (
     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
@@ -95,6 +99,14 @@ const DashboardActionBar: React.FC<DashboardActionBarProps> = ({
       <div className="flex items-center gap-3">
         {isAdmin ? (
           <>
+            <button
+              onClick={onOpenLlmConfig}
+              className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-sm border border-[#1e2638] bg-[#0c1017] hover:bg-[#151d2d] text-slate-200 transition cursor-pointer hover:border-amber-500/50"
+            >
+              <Cpu className="w-4 h-4 text-amber-500" />
+              <span>AI & OCR Settings</span>
+            </button>
+
             <button
               onClick={onOpenTeam}
               className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-sm border border-[#1e2638] bg-[#0c1017] hover:bg-[#151d2d] text-slate-200 transition cursor-pointer hover:border-amber-500/50 font-tabular"
@@ -436,6 +448,7 @@ export const EnterpriseDashboard: React.FC = () => {
   const logout = useEnterpriseStore((state) => state.logout);
 
   const [isTeamModalOpen, setIsTeamModalOpen] = useState(false);
+  const [isLlmConfigModalOpen, setIsLlmConfigModalOpen] = useState(false);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [accessChart, setAccessChart] = useState<ChartSummaryItem | null>(null);
   const [deleteTargetChart, setDeleteTargetChart] = useState<ChartSummaryItem | null>(null);
@@ -495,6 +508,7 @@ export const EnterpriseDashboard: React.FC = () => {
           adminCount={adminCount}
           onOpenCreate={() => setIsCreateModalOpen(true)}
           onOpenTeam={() => setIsTeamModalOpen(true)}
+          onOpenLlmConfig={() => setIsLlmConfigModalOpen(true)}
         />
 
         {charts.length === 0 ? (
@@ -545,6 +559,12 @@ export const EnterpriseDashboard: React.FC = () => {
 
       {/* Admin Team Modal */}
       <AdminTeamModal isOpen={isTeamModalOpen} onClose={() => setIsTeamModalOpen(false)} />
+
+      {/* Admin LLM Config Modal */}
+      <AdminLlmConfigModal
+        isOpen={isLlmConfigModalOpen}
+        onClose={() => setIsLlmConfigModalOpen(false)}
+      />
 
       {/* Manage Chart Access Modal */}
       <ManageChartAccessModal

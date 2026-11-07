@@ -70,3 +70,79 @@ export interface VerifyMutationResponse {
   main_admin_id?: string;
   message: string;
 }
+
+// --- Enterprise LLM & OCR Types ---
+
+export type EnterpriseLlmProvider = 'gemini' | 'ollama';
+
+export interface EnterpriseLlmConfig {
+  id?: string;
+  organization_id: string;
+  default_provider: EnterpriseLlmProvider;
+  gemini_enabled: boolean;
+  gemini_model: string;
+  gemini_api_key_configured: boolean;
+  gemini_api_key_masked?: string | null;
+  ollama_enabled: boolean;
+  ollama_url?: string | null;
+  ollama_model?: string | null;
+  updated_at?: string;
+}
+
+export type OrganizationLlmConfigResponse = EnterpriseLlmConfig;
+
+export interface EnterpriseLlmConfigUpdatePayload {
+  default_provider?: EnterpriseLlmProvider;
+  gemini_enabled?: boolean;
+  gemini_model?: string;
+  gemini_api_key?: string;
+  clear_gemini_api_key?: boolean;
+  ollama_enabled?: boolean;
+  ollama_url?: string;
+  ollama_model?: string;
+}
+
+export type OrganizationLlmConfigPayload = EnterpriseLlmConfigUpdatePayload;
+
+export interface EnterpriseLlmStatus {
+  gemini_configured: boolean;
+  ollama_configured: boolean;
+  gemini_model?: string | null;
+  ollama_model?: string | null;
+  default_provider: EnterpriseLlmProvider;
+}
+
+export type EnterpriseOcrStatusResponse = EnterpriseLlmStatus;
+
+export interface EnterpriseOllamaModelItem {
+  name: string;
+  is_vision_capable: boolean;
+  size: number;
+  parameter_size?: string | null;
+}
+
+export type OllamaModelOption = EnterpriseOllamaModelItem;
+
+export interface EnterpriseLlmTestPayload {
+  provider: EnterpriseLlmProvider;
+  gemini_api_key?: string;
+  gemini_model?: string;
+  ollama_url?: string;
+  ollama_model?: string;
+}
+
+export interface EnterpriseLlmTestResponse {
+  success: boolean;
+  message: string;
+}
+
+export interface EnterpriseOcrAnalyzePayload {
+  image_base64: string;
+  mime_type?: string;
+  provider?: EnterpriseLlmProvider;
+}
+
+export interface EnterpriseOcrAnalyzeResponse {
+  raw_json: Record<string, unknown>;
+}
+

@@ -8,9 +8,11 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { ArrowLeft, Shield, AlertTriangle } from 'lucide-react';
 import ClientApp from '@client/App';
+import type { EnterpriseOcrAdapter } from '@client/services/ai/aiConfig';
 import { useStructureStore } from '@client/store/useStructureStore';
 import { useEnterpriseStore } from '../../store/useEnterpriseStore';
 import * as enterpriseApi from '../../services/enterpriseApi';
+import type { EnterpriseLlmStatus } from '../../types/enterprise';
 import { useAccessibleModal } from '../common/useAccessibleModal';
 import { VaultLoadingOverlay } from '../common/VaultLoadingOverlay';
 
@@ -146,7 +148,21 @@ export const EnterpriseChartWorkspace: React.FC = () => {
   const [isWorkspaceLoading, setIsWorkspaceLoading] = useState(false);
   const [showConflictModal, setShowConflictModal] = useState(false);
   const [showDiscardModal, setShowDiscardModal] = useState(false);
+  const [llmStatus, setLlmStatus] = useState<EnterpriseLlmStatus | null>(null);
   const isMountedRef = useRef(false);
+
+  // Fetch Enterprise Vision OCR status on mount
+  useEffect(() => {
+    const fetchStatus = async () => {
+      try {
+        const status = await enterpriseApi.getLlmConfigStatus();
+        setLlmStatus(status);
+      } catch {
+        // Fallback or unconfigured state is handled gracefully
+      }
+    };
+    void fetchStatus();
+  }, []);
 
   // Sync permissions and backup policy
   useEffect(() => {
@@ -280,11 +296,34 @@ export const EnterpriseChartWorkspace: React.FC = () => {
     </div>
   );
 
+  // Enterprise OCR Adapter
+  const enterpriseOcr: EnterpriseOcrAdapter = {
+    status: llmStatus
+      ? {
+          geminiConfigured: llmStatus.gemini_configured,
+          ollamaConfigured: llmStatus.ollama_configured,
+          geminiModel: llmStatus.gemini_model,
+          ollamaModel: llmStatus.ollama_model,
+          defaultProvider: llmStatus.default_provider,
+        }
+      : null,
+    onAnalyzeImage: async (base64Image, mimeType, provider) => {
+      const resp = await enterpriseApi.analyzeOcrImage({
+        image_base64: base64Image,
+        mime_type: mimeType,
+        provider,
+      });
+      return resp.raw_json;
+    },
+  };
+
   return (
     <div className="h-screen w-screen flex flex-col overflow-hidden relative">
       <ClientApp
         headerLeftSlot={headerLeftSlot}
         headerRightSlot={headerRightSlot}
+        hideSettingsButton={true}
+        enterpriseOcr={enterpriseOcr}
       />
 
       {isWorkspaceLoading && (

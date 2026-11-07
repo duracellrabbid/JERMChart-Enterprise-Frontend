@@ -9,10 +9,24 @@ import { useStructureStore } from '@client/store/useStructureStore';
 vi.mock('../../../services/enterpriseApi');
 
 vi.mock('@client/App', () => ({
-  default: ({ headerLeftSlot, headerRightSlot }: any) => (
-    <div data-testid="mock-client-app">
+  default: ({ headerLeftSlot, headerRightSlot, hideSettingsButton, enterpriseOcr }: any) => (
+    <div
+      data-testid="mock-client-app"
+      data-hidesettings={String(Boolean(hideSettingsButton))}
+      data-hasocr={String(Boolean(enterpriseOcr))}
+    >
       <div>{headerLeftSlot}</div>
       <div>{headerRightSlot}</div>
+      {enterpriseOcr && (
+        <button
+          data-testid="mock-trigger-ocr"
+          onClick={async () => {
+            await enterpriseOcr.onAnalyzeImage('mock_b6b4', 'image/png', 'gemini');
+          }}
+        >
+          Trigger OCR
+        </button>
+      )}
     </div>
   ),
 }));
@@ -418,6 +432,50 @@ describe('EnterpriseChartWorkspace (TDD)', () => {
       // Conflict modal should NOT appear
       await waitFor(() => {
         expect(screen.queryByText(/Version Conflict Detected/i)).not.toBeInTheDocument();
+      });
+    });
+
+    it('queries enterprise OCR status on mount and wires adapter with hideSettingsButton', async () => {
+      vi.mocked(enterpriseApi.getChart).mockResolvedValueOnce(sampleChartPayload);
+      vi.mocked(enterpriseApi.getLlmConfigStatus).mockResolvedValueOnce({
+        gemini_configured: true,
+        ollama_configured: true,
+        gemini_model: 'gemini-3.8-flash',
+        ollama_model: 'llama3.2-vision:latest',
+        default_provider: 'gemini',
+      });
+      vi.mocked(enterpriseApi.analyzeOcrImage).mockResolvedValueOnce({
+        raw_json: { chart: { title: 'Vision OCR Result' } },
+      });
+
+      useEnterpriseStore.setState({
+        sessionState: 'aal2_authenticated',
+        currentUser: mockAdminUser,
+        activeChartId: 'chart_101',
+        activeVersion: 3,
+        activePermission: 'READ_WRITE',
+      });
+
+      render(<EnterpriseChartWorkspace />);
+
+      await waitFor(() => {
+        expect(enterpriseApi.getLlmConfigStatus).toHaveBeenCalledTimes(1);
+      });
+
+      const clientApp = screen.getByTestId('mock-client-app');
+      expect(clientApp).toHaveAttribute('data-hidesettings', 'true');
+      expect(clientApp).toHaveAttribute('data-hasocr', 'true');
+
+      // Test trigger OCR adapter method
+      const triggerBtn = screen.getByTestId('mock-trigger-ocr');
+      fireEvent.click(triggerBtn);
+
+      await waitFor(() => {
+        expect(enterpriseApi.analyzeOcrImage).toHaveBeenCalledWith({
+          image_base64: 'mock_b6b4',
+          mime_type: 'image/png',
+          provider: 'gemini',
+        });
       });
     });
   });

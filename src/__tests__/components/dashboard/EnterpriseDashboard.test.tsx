@@ -120,11 +120,44 @@ describe('EnterpriseDashboard & Modals (TDD)', () => {
       });
     });
 
-    it('renders admin action buttons: Create Chart and Team & Admins counter', () => {
+    it('renders admin action buttons: Create Chart, AI & OCR Settings, and Team & Admins counter', () => {
       render(<EnterpriseDashboard />);
 
+      expect(screen.getByRole('button', { name: /AI & OCR Settings/i })).toBeInTheDocument();
       expect(screen.getByRole('button', { name: /\+ Create Chart/i })).toBeInTheDocument();
       expect(screen.getByRole('button', { name: /Team & Admins \(2\/3\)/i })).toBeInTheDocument();
+    });
+
+    it('opens and closes AdminLlmConfigModal when AI & OCR Settings button is clicked', async () => {
+      vi.mocked(enterpriseApi.getLlmConfig).mockResolvedValueOnce({
+        organization_id: 'org_1',
+        default_provider: 'gemini',
+        gemini_enabled: true,
+        gemini_model: 'gemini-3.8-flash',
+        gemini_api_key_configured: true,
+        gemini_api_key_masked: '••••••••1234',
+        ollama_enabled: false,
+      });
+
+      render(<EnterpriseDashboard />);
+
+      const llmBtn = screen.getByRole('button', { name: /AI & OCR Settings/i });
+      fireEvent.click(llmBtn);
+
+      await waitFor(() => {
+        expect(
+          screen.getByRole('dialog', { name: /Enterprise AI & Vision OCR Configuration/i })
+        ).toBeInTheDocument();
+      });
+
+      const cancelBtn = screen.getByRole('button', { name: /Cancel/i });
+      fireEvent.click(cancelBtn);
+
+      await waitFor(() => {
+        expect(
+          screen.queryByRole('dialog', { name: /Enterprise AI & Vision OCR Configuration/i })
+        ).not.toBeInTheDocument();
+      });
     });
 
     it('renders admin action buttons: excludes suspended admin from Team & Admins counter', () => {

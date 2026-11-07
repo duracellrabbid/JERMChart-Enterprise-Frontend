@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import * as enterpriseApi from '../../services/enterpriseApi';
 import {
   requestMagicLink,
   exchangeMagicLink,
@@ -378,5 +379,136 @@ describe('enterpriseApi service', () => {
       body: JSON.stringify({ token: 'valid_onboard_token' }),
     });
     expect(res).toEqual(mockResponse);
+  });
+
+  describe('Enterprise LLM & OCR API endpoints', () => {
+    it('getLlmConfig fetches /api/v1/llm-config', async () => {
+      const mockConfig = {
+        organization_id: 'org_1',
+        default_provider: 'gemini',
+        gemini_enabled: true,
+        gemini_model: 'gemini-3.8-flash',
+        gemini_api_key_configured: true,
+        gemini_api_key_masked: '••••••••1234',
+        ollama_enabled: false,
+      };
+      vi.mocked(global.fetch).mockResolvedValueOnce({
+        ok: true,
+        json: async () => mockConfig,
+      } as any);
+
+      const res = await enterpriseApi.getLlmConfig();
+      expect(res).toEqual(mockConfig);
+      expect(global.fetch).toHaveBeenCalledWith('/api/v1/llm-config', expect.objectContaining({
+        credentials: 'include',
+      }));
+    });
+
+    it('updateLlmConfig sends PUT to /api/v1/llm-config', async () => {
+      const payload = {
+        default_provider: 'ollama' as const,
+        ollama_enabled: true,
+        ollama_url: 'https://ollama.corp.internal:11434',
+        ollama_model: 'llama3.2-vision',
+      };
+      vi.mocked(global.fetch).mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ ...payload, organization_id: 'org_1', gemini_enabled: false, gemini_model: 'gemini-3.8-flash', gemini_api_key_configured: false }),
+      } as any);
+
+      const res = await enterpriseApi.updateLlmConfig(payload);
+      expect(res.default_provider).toBe('ollama');
+      expect(global.fetch).toHaveBeenCalledWith('/api/v1/llm-config', expect.objectContaining({
+        method: 'PUT',
+        body: JSON.stringify(payload),
+      }));
+    });
+
+    it('fetchEnterpriseOllamaModels posts to /api/v1/llm-config/ollama/models', async () => {
+      const mockModels = [
+        { name: 'llama3.2-vision:latest', is_vision_capable: true, size: 7000000000 },
+      ];
+      vi.mocked(global.fetch).mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ models: mockModels }),
+      } as any);
+
+      const res = await enterpriseApi.fetchEnterpriseOllamaModels('https://ollama.corp.internal:11434');
+      expect(res).toEqual(mockModels);
+      expect(global.fetch).toHaveBeenCalledWith('/api/v1/llm-config/ollama/models', expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ url: 'https://ollama.corp.internal:11434' }),
+      }));
+    });
+
+    it('fetchEnterpriseOllamaModels returns empty array if response models missing', async () => {
+      vi.mocked(global.fetch).mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({}),
+      } as any);
+
+      const res = await enterpriseApi.fetchEnterpriseOllamaModels();
+      expect(res).toEqual([]);
+    });
+
+    it('testEnterpriseLlmConnection posts to /api/v1/llm-config/test', async () => {
+      vi.mocked(global.fetch).mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ success: true, message: 'Gemini connection verified' }),
+      } as any);
+
+      const res = await enterpriseApi.testEnterpriseLlmConnection({
+        provider: 'gemini',
+        gemini_api_key: 'test_key',
+        gemini_model: 'gemini-3.8-flash',
+      });
+      expect(res.success).toBe(true);
+      expect(global.fetch).toHaveBeenCalledWith('/api/v1/llm-config/test', expect.objectContaining({
+        method: 'POST',
+      }));
+    });
+
+    it('getLlmConfigStatus fetches /api/v1/llm-config/status', async () => {
+      const mockStatus = {
+        gemini_configured: true,
+        ollama_configured: false,
+        gemini_model: 'gemini-3.8-flash',
+        ollama_model: null,
+        default_provider: 'gemini' as const,
+      };
+      vi.mocked(global.fetch).mockResolvedValueOnce({
+        ok: true,
+        json: async () => mockStatus,
+      } as any);
+
+      const res = await enterpriseApi.getLlmConfigStatus();
+      expect(res).toEqual(mockStatus);
+      expect(global.fetch).toHaveBeenCalledWith('/api/v1/llm-config/status', expect.objectContaining({
+        credentials: 'include',
+      }));
+    });
+
+    it('analyzeOcrImage posts to /api/v1/ocr/analyze', async () => {
+      const mockChart = { raw_json: { chart: { title: 'Test' }, warnings: [] } };
+      vi.mocked(global.fetch).mockResolvedValueOnce({
+        ok: true,
+        json: async () => mockChart,
+      } as any);
+
+      const res = await enterpriseApi.analyzeOcrImage({
+        image_base64: 'abc123',
+        mime_type: 'image/png',
+        provider: 'gemini',
+      });
+      expect(res).toEqual(mockChart);
+      expect(global.fetch).toHaveBeenCalledWith('/api/v1/ocr/analyze', expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({
+          image_base64: 'abc123',
+          mime_type: 'image/png',
+          provider: 'gemini',
+        }),
+      }));
+    });
   });
 });
