@@ -471,11 +471,14 @@ describe('EnterpriseChartWorkspace (TDD)', () => {
       fireEvent.click(triggerBtn);
 
       await waitFor(() => {
-        expect(enterpriseApi.analyzeOcrImage).toHaveBeenCalledWith({
-          image_base64: 'mock_b6b4',
-          mime_type: 'image/png',
-          provider: 'gemini',
-        });
+        expect(enterpriseApi.analyzeOcrImage).toHaveBeenCalledWith(
+          {
+            image_base64: 'mock_b6b4',
+            mime_type: 'image/png',
+            provider: 'gemini',
+          },
+          undefined
+        );
       });
     });
   });

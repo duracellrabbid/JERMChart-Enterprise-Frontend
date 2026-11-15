@@ -21,28 +21,17 @@ describe('useSuperAdminStore', () => {
     expect(state.error).toBeNull();
   });
 
-  it('login action transitions to email_pending on success and saves dev token', async () => {
+  it('login action transitions to email_pending on success without exposing devEmailToken', async () => {
     vi.mocked(superAdminApi.loginSuperAdmin).mockResolvedValueOnce({
       status: 'EMAIL_VERIFICATION_REQUIRED',
       message: 'Email link sent',
-      dev_email_token: 'test-email-token',
     });
 
     await useSuperAdminStore.getState().login('admin@jermchart.local', 'DevSuperAdminPassword123!');
     const state = useSuperAdminStore.getState();
     expect(state.authStage).toBe('email_pending');
-    expect(state.devEmailToken).toBe('test-email-token');
+    expect('devEmailToken' in state).toBe(false);
     expect(state.error).toBeNull();
-  });
-
-  it('login action sets devEmailToken to null when dev_email_token is missing', async () => {
-    vi.mocked(superAdminApi.loginSuperAdmin).mockResolvedValueOnce({
-      status: 'EMAIL_VERIFICATION_REQUIRED',
-      message: 'Email link sent',
-    });
-
-    await useSuperAdminStore.getState().login('admin@jermchart.local', 'DevSuperAdminPassword123!');
-    expect(useSuperAdminStore.getState().devEmailToken).toBeNull();
   });
 
   it('login action captures and sets error on rejection', async () => {
@@ -124,13 +113,27 @@ describe('useSuperAdminStore', () => {
     expect(state.adminProfile?.id).toBe('super-admin-id');
   });
 
-  it('checkSession resets to credentials when /me rejects', async () => {
+  it('checkSession resets to credentials when /me rejects without URL token', async () => {
     vi.mocked(superAdminApi.getSuperAdminMe).mockRejectedValueOnce(new Error('UNAUTHENTICATED'));
 
     await useSuperAdminStore.getState().checkSession();
     const state = useSuperAdminStore.getState();
     expect(state.authStage).toBe('credentials');
     expect(state.adminProfile).toBeNull();
+  });
+
+  it('checkSession transitions to email_pending when /me rejects with token query param', async () => {
+    vi.mocked(superAdminApi.getSuperAdminMe).mockRejectedValueOnce(new Error('UNAUTHENTICATED'));
+    window.history.pushState({}, '', '/super-admin/verify-email?token=magic-token-xyz');
+
+    try {
+      await useSuperAdminStore.getState().checkSession();
+      const state = useSuperAdminStore.getState();
+      expect(state.authStage).toBe('email_pending');
+      expect(state.adminProfile).toBeNull();
+    } finally {
+      window.history.pushState({}, '', '/super-admin');
+    }
   });
 
   it('logout resets state and calls logout API', async () => {

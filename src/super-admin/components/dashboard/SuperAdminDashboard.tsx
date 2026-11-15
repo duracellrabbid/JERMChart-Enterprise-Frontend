@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ShieldCheck, LogOut, Users, FileText } from 'lucide-react';
 import { useSuperAdminStore } from '../../store/useSuperAdminStore';
 import { EnterpriseRosterView } from './EnterpriseRosterView';
@@ -24,7 +24,18 @@ export const SuperAdminDashboard: React.FC = () => {
   const logout = useSuperAdminStore((s) => s.logout);
   const onboardEnterprise = useSuperAdminStore((s) => s.onboardEnterprise);
   const cancelMutation = useSuperAdminStore((s) => s.cancelMutation);
+  const fetchEnterprises = useSuperAdminStore((s) => s.fetchEnterprises);
   const fetchAuditLogs = useSuperAdminStore((s) => s.fetchAuditLogs);
+
+  useEffect(() => {
+    const handleFocus = () => {
+      if (activeTab === 'tenants') {
+        void fetchEnterprises();
+      }
+    };
+    window.addEventListener('focus', handleFocus);
+    return () => window.removeEventListener('focus', handleFocus);
+  }, [activeTab, fetchEnterprises]);
 
   const handleOnboardSubmit = async (payload: OnboardEnterprisePayload, totpCode: string) => {
     await onboardEnterprise(payload, totpCode);
@@ -115,6 +126,7 @@ export const SuperAdminDashboard: React.FC = () => {
             isLoading={isLoading}
             onOpenOnboard={() => setIsPreflightOpen(true)}
             onCancelMutation={cancelMutation}
+            onRefresh={() => void fetchEnterprises()}
           />
         )}
 

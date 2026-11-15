@@ -4,7 +4,6 @@ import { MailCheck, KeyRound, ArrowRight } from 'lucide-react';
 export interface SuperAdminVerifyEmailCardProps {
   isLoading: boolean;
   errorMessage: string | null;
-  devEmailToken: string | null;
   onVerify: (token: string) => Promise<void>;
   onBack: () => void;
 }
@@ -16,7 +15,6 @@ function parseTokenFromLocation(): string | null {
 export const SuperAdminVerifyEmailCard: React.FC<SuperAdminVerifyEmailCardProps> = ({
   isLoading,
   errorMessage,
-  devEmailToken,
   onVerify,
   onBack,
 }) => {
@@ -26,10 +24,9 @@ export const SuperAdminVerifyEmailCard: React.FC<SuperAdminVerifyEmailCardProps>
     const urlToken = parseTokenFromLocation();
     if (urlToken) {
       setToken(urlToken);
-    } else if (devEmailToken) {
-      setToken(devEmailToken);
+      window.history.replaceState({}, '', window.location.pathname);
     }
-  }, [devEmailToken]);
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -48,7 +45,7 @@ export const SuperAdminVerifyEmailCard: React.FC<SuperAdminVerifyEmailCardProps>
           Email Verification Challenge
         </h2>
         <p className="mt-1 text-xs text-slate-400">
-          Tier 2: Single-use confirmation link dispatched to your registered address
+          Open the verification email sent to your inbox and either click the verification link or paste the one-time verification token below.
         </p>
       </div>
 

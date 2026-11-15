@@ -10,7 +10,6 @@ export const SuperAdminApp: React.FC = () => {
   const authStage = useSuperAdminStore((s) => s.authStage);
   const isLoading = useSuperAdminStore((s) => s.isLoading);
   const error = useSuperAdminStore((s) => s.error);
-  const devEmailToken = useSuperAdminStore((s) => s.devEmailToken);
 
   const checkSession = useSuperAdminStore((s) => s.checkSession);
   const login = useSuperAdminStore((s) => s.login);
@@ -51,7 +50,6 @@ export const SuperAdminApp: React.FC = () => {
         <SuperAdminVerifyEmailCard
           isLoading={isLoading}
           errorMessage={error}
-          devEmailToken={devEmailToken}
           onVerify={verifyEmail}
           onBack={() => resetAuthStage('credentials')}
         />

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Plus, ShieldAlert, CheckCircle2, Clock } from 'lucide-react';
+import { Plus, ShieldAlert, CheckCircle2, Clock, RefreshCw } from 'lucide-react';
 import type { EnterpriseSummaryItem } from '../../types/superAdmin';
 
 export interface EnterpriseRosterViewProps {
@@ -7,6 +7,20 @@ export interface EnterpriseRosterViewProps {
   isLoading: boolean;
   onOpenOnboard: () => void;
   onCancelMutation: (enterpriseId: string, reason: string, totpCode: string) => Promise<void>;
+  onRefresh?: () => void;
+}
+
+function normalizeEnterpriseStatus(status: string): string {
+  return status.trim().toUpperCase() || 'PENDING_VERIFICATION';
+}
+
+function resolveDisplayDomain(ent: EnterpriseSummaryItem): string {
+  if (ent.domain) {
+    return ent.domain;
+  }
+  const email = ent.main_admin_email || '';
+  const atIndex = email.indexOf('@');
+  return atIndex >= 0 ? email.slice(atIndex + 1).toLowerCase() : '';
 }
 
 export const EnterpriseRosterView: React.FC<EnterpriseRosterViewProps> = ({
@@ -14,6 +28,7 @@ export const EnterpriseRosterView: React.FC<EnterpriseRosterViewProps> = ({
   isLoading,
   onOpenOnboard,
   onCancelMutation,
+  onRefresh,
 }) => {
   const [cancellingEnterpriseId, setCancellingEnterpriseId] = useState<string | null>(null);
   const [cancelTotp, setCancelTotp] = useState('');
@@ -34,14 +49,27 @@ export const EnterpriseRosterView: React.FC<EnterpriseRosterViewProps> = ({
             Registered corporate perimeters, isolation status, and active administrative verifications
           </p>
         </div>
-        <button
-          type="button"
-          onClick={onOpenOnboard}
-          className="flex cursor-pointer items-center gap-1.5 rounded-sm bg-amber-600 px-3 py-1.5 text-xs font-semibold text-[#07090e] shadow-sm transition hover:bg-amber-500"
-        >
-          <Plus className="h-4 w-4" />
-          Onboard Enterprise
-        </button>
+        <div className="flex items-center gap-2">
+          {onRefresh && (
+            <button
+              type="button"
+              onClick={onRefresh}
+              disabled={isLoading}
+              className="flex cursor-pointer items-center gap-1.5 rounded-sm border border-[#1e2638] bg-[#0c1017] px-3 py-1.5 text-xs font-medium text-slate-300 transition hover:bg-[#1e2638] disabled:opacity-50"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+              Refresh
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onOpenOnboard}
+            className="flex cursor-pointer items-center gap-1.5 rounded-sm bg-amber-600 px-3 py-1.5 text-xs font-semibold text-[#07090e] shadow-sm transition hover:bg-amber-500"
+          >
+            <Plus className="h-4 w-4" />
+            Onboard Enterprise
+          </button>
+        </div>
       </div>
 
       {cancellingEnterpriseId && (
@@ -102,40 +130,47 @@ export const EnterpriseRosterView: React.FC<EnterpriseRosterViewProps> = ({
                 </td>
               </tr>
             )}
-            {enterprises.map((ent) => (
-              <tr key={ent.id} className="hover:bg-[#10141d]">
-                <td className="px-4 py-3 font-semibold text-slate-100">{ent.name}</td>
-                <td className="px-4 py-3 font-mono text-slate-400">{ent.domain}</td>
-                <td className="px-4 py-3">
-                  {ent.status === 'ACTIVE' ? (
-                    <span className="inline-flex items-center gap-1 rounded-sm bg-emerald-950/60 px-2 py-0.5 text-[11px] font-medium text-emerald-400 border border-emerald-800/60">
-                      <CheckCircle2 className="h-3 w-3" />
-                      ACTIVE
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1 rounded-sm bg-amber-950/60 px-2 py-0.5 text-[11px] font-medium text-amber-400 border border-amber-800/60">
-                      <Clock className="h-3 w-3" />
-                      PENDING_VERIFICATION
-                    </span>
-                  )}
-                </td>
-                <td className="px-4 py-3 text-slate-400">
-                  {new Date(ent.created_at).toLocaleDateString()}
-                </td>
-                <td className="px-4 py-3 text-right">
-                  {ent.status === 'PENDING_VERIFICATION' && (
-                    <button
-                      type="button"
-                      onClick={() => setCancellingEnterpriseId(ent.id)}
-                      className="inline-flex cursor-pointer items-center gap-1 text-xs text-rose-400 hover:text-rose-300 hover:underline"
-                    >
-                      <ShieldAlert className="h-3.5 w-3.5" />
-                      Cancel Staged Mutation
-                    </button>
-                  )}
-                </td>
-              </tr>
-            ))}
+            {enterprises.map((ent) => {
+              const normalizedStatus = normalizeEnterpriseStatus(ent.status);
+              const displayDomain = resolveDisplayDomain(ent);
+              const canCancel =
+                normalizedStatus === 'PENDING_VERIFICATION' || Boolean(ent.has_pending_verification);
+
+              return (
+                <tr key={ent.id} className="hover:bg-[#10141d]">
+                  <td className="px-4 py-3 font-semibold text-slate-100">{ent.name}</td>
+                  <td className="px-4 py-3 font-mono text-slate-400">{displayDomain}</td>
+                  <td className="px-4 py-3">
+                    {normalizedStatus === 'ACTIVE' ? (
+                      <span className="inline-flex items-center gap-1 rounded-sm bg-emerald-950/60 px-2 py-0.5 text-[11px] font-medium text-emerald-400 border border-emerald-800/60">
+                        <CheckCircle2 className="h-3 w-3" />
+                        ACTIVE
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 rounded-sm bg-amber-950/60 px-2 py-0.5 text-[11px] font-medium text-amber-400 border border-amber-800/60">
+                        <Clock className="h-3 w-3" />
+                        {normalizedStatus}
+                      </span>
+                    )}
+                  </td>
+                  <td className="px-4 py-3 text-slate-400">
+                    {ent.created_at ? new Date(ent.created_at).toLocaleDateString() : '—'}
+                  </td>
+                  <td className="px-4 py-3 text-right">
+                    {canCancel && (
+                      <button
+                        type="button"
+                        onClick={() => setCancellingEnterpriseId(ent.pending_mutation_id || ent.id)}
+                        className="inline-flex cursor-pointer items-center gap-1 text-xs text-rose-400 hover:text-rose-300 hover:underline"
+                      >
+                        <ShieldAlert className="h-3.5 w-3.5" />
+                        Cancel Staged Mutation
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>

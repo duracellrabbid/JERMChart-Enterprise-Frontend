@@ -39,13 +39,26 @@ export interface SuperAdminProfile {
 export interface EnterpriseSummaryItem {
   id: string;
   name: string;
-  domain: string;
+  domain?: string;
   operating_address?: string;
   billing_address?: string;
+  billing_physical_address?: string;
   billing_email?: string;
-  status: 'ACTIVE' | 'PENDING_VERIFICATION' | 'SUSPENDED';
+  main_admin_name?: string;
+  main_admin_email?: string;
+  status:
+    | 'ACTIVE'
+    | 'PENDING_VERIFICATION'
+    | 'SUSPENDED'
+    | 'active'
+    | 'pending_verification'
+    | 'pending_admin_handover'
+    | 'cancelled'
+    | string;
   main_admin_id?: string;
-  created_at: string;
+  has_pending_verification?: boolean;
+  pending_mutation_id?: string | null;
+  created_at?: string;
 }
 
 export interface PendingMutationSummary {

@@ -23,6 +23,18 @@ describe('SuperAdminApp Email Token Deep-Link Initialization', () => {
       });
       const input = screen.getByLabelText(/Email Verification Token/i) as HTMLInputElement;
       expect(input.value).toBe('email_magic_jwt_123');
+      expect(window.location.search).toBe('');
+    } finally {
+      window.history.pushState({}, '', '/super-admin');
+    }
+  });
+
+  it('keeps non-credentials stage unchanged when token query param is already present', () => {
+    useSuperAdminStore.setState({ authStage: 'totp_challenge' });
+    window.history.pushState({}, '', '/super-admin/verify-email?token=existing_stage_token');
+    try {
+      render(<SuperAdminApp />);
+      expect(screen.getByLabelText(/Authenticator 6-Digit TOTP/i)).toBeInTheDocument();
     } finally {
       window.history.pushState({}, '', '/super-admin');
     }

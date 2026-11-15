@@ -488,27 +488,35 @@ describe('enterpriseApi service', () => {
       }));
     });
 
-    it('analyzeOcrImage posts to /api/v1/ocr/analyze', async () => {
+    it('analyzeOcrImage posts to /api/v1/ocr/analyze and forwards AbortSignal', async () => {
       const mockChart = { raw_json: { chart: { title: 'Test' }, warnings: [] } };
       vi.mocked(global.fetch).mockResolvedValueOnce({
         ok: true,
         json: async () => mockChart,
       } as any);
 
-      const res = await enterpriseApi.analyzeOcrImage({
-        image_base64: 'abc123',
-        mime_type: 'image/png',
-        provider: 'gemini',
-      });
-      expect(res).toEqual(mockChart);
-      expect(global.fetch).toHaveBeenCalledWith('/api/v1/ocr/analyze', expect.objectContaining({
-        method: 'POST',
-        body: JSON.stringify({
+      const controller = new AbortController();
+      const res = await enterpriseApi.analyzeOcrImage(
+        {
           image_base64: 'abc123',
           mime_type: 'image/png',
           provider: 'gemini',
-        }),
-      }));
+        },
+        controller.signal
+      );
+      expect(res).toEqual(mockChart);
+      expect(global.fetch).toHaveBeenCalledWith(
+        '/api/v1/ocr/analyze',
+        expect.objectContaining({
+          method: 'POST',
+          signal: controller.signal,
+          body: JSON.stringify({
+            image_base64: 'abc123',
+            mime_type: 'image/png',
+            provider: 'gemini',
+          }),
+        })
+      );
     });
   });
 });

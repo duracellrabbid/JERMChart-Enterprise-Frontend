@@ -278,11 +278,13 @@ export async function getLlmConfigStatus(): Promise<EnterpriseLlmStatus> {
 export const fetchEnterpriseOcrStatus = getLlmConfigStatus;
 
 export async function analyzeOcrImage(
-  payload: EnterpriseOcrAnalyzePayload
+  payload: EnterpriseOcrAnalyzePayload,
+  signal?: AbortSignal
 ): Promise<EnterpriseOcrAnalyzeResponse> {
   return apiFetch<EnterpriseOcrAnalyzeResponse>('/api/v1/ocr/analyze', {
     method: 'POST',
     body: JSON.stringify(payload),
+    signal,
   });
 }
 export const analyzeEnterpriseOcr = analyzeOcrImage;

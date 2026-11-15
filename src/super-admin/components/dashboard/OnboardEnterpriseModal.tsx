@@ -3,6 +3,40 @@ import { X, Building2, KeyRound, ShieldAlert, Terminal, Wand2 } from 'lucide-rea
 import type { OnboardEnterprisePayload } from '../../types/superAdmin';
 import { extractEmailDomain, isPublicEmailDomain } from '../../../utils/domainUtils';
 import * as superAdminApi from '../../services/superAdminApi';
+import { getSystemEnvironment } from '../../../services/enterpriseApi';
+
+function resolveBuildTimeNonProd(): boolean {
+  return import.meta.env.MODE !== 'production';
+}
+
+function useNonProductionEnv(isOpen: boolean): boolean {
+  const [isNonProdEnv, setIsNonProdEnv] = useState<boolean>(resolveBuildTimeNonProd);
+
+  useEffect(() => {
+    if (!isOpen) {
+      return undefined;
+    }
+    let cancelled = false;
+    const syncEnv = async () => {
+      let nextVal = resolveBuildTimeNonProd();
+      try {
+        const info = await getSystemEnvironment();
+        nextVal = info.environment.trim().toLowerCase() !== 'production';
+      } catch {
+        // Fallback to build-time mode when system environment endpoint is unavailable
+      }
+      if (!cancelled) {
+        setIsNonProdEnv(nextVal);
+      }
+    };
+    void syncEnv();
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen]);
+
+  return isNonProdEnv;
+}
 
 export interface OnboardEnterpriseModalProps {
   isOpen: boolean;
@@ -31,6 +65,7 @@ export const OnboardEnterpriseModal: React.FC<OnboardEnterpriseModalProps> = ({
   const [totpCode, setTotpCode] = useState('');
   const [devMockDnsRecord, setDevMockDnsRecord] = useState('');
   const [isAutoFilling, setIsAutoFilling] = useState(false);
+  const isNonProdEnv = useNonProductionEnv(isOpen);
 
   useEffect(() => {
     if (isOpen) {
@@ -63,8 +98,9 @@ export const OnboardEnterpriseModal: React.FC<OnboardEnterpriseModalProps> = ({
     adminEmailDomain &&
     adminEmailDomain !== cleanCorporateDomain
   );
-  const isSubmitDisabled = isPublicDomain || isAdminEmailPublic || isAdminEmailDomainMismatch;
-  const isNonProduction = import.meta.env.MODE !== 'production';
+  const isMissingDevDns = isNonProdEnv && !devMockDnsRecord.trim();
+  const isSubmitDisabled =
+    isPublicDomain || isAdminEmailPublic || isAdminEmailDomainMismatch || isMissingDevDns;
 
   const handleAutoFillDns = async () => {
     setIsAutoFilling(true);
@@ -93,7 +129,7 @@ export const OnboardEnterpriseModal: React.FC<OnboardEnterpriseModalProps> = ({
         billing_email: billingEmail.trim().toLowerCase(),
         main_admin_name: mainAdminName.trim(),
         main_admin_email: mainAdminEmail.trim().toLowerCase(),
-        dev_mock_dns_record: devMockDnsRecord.trim() || undefined,
+        dev_mock_dns_record: isNonProdEnv ? devMockDnsRecord.trim() : undefined,
       },
       totpCode.trim()
     );
@@ -246,7 +282,7 @@ export const OnboardEnterpriseModal: React.FC<OnboardEnterpriseModalProps> = ({
             </div>
           </div>
 
-          {isNonProduction && (
+          {isNonProdEnv && (
             <div className="rounded-sm border border-cyan-800/60 bg-[#091520] p-3 space-y-2">
               <div className="flex items-center justify-between">
                 <label htmlFor="ent-dev-dns" className="flex items-center gap-1.5 text-xs font-semibold text-cyan-400">
@@ -269,6 +305,7 @@ export const OnboardEnterpriseModal: React.FC<OnboardEnterpriseModalProps> = ({
                 value={devMockDnsRecord}
                 onChange={(e) => setDevMockDnsRecord(e.target.value)}
                 placeholder="Paste mock DNS record (e.g. jermchart-verification=...)"
+                required
                 className="w-full rounded-sm border border-cyan-900 bg-[#050b12] p-2 font-mono text-xs text-cyan-200 focus:border-cyan-400 focus:outline-none"
               />
               <p className="text-[11px] text-cyan-400/80">

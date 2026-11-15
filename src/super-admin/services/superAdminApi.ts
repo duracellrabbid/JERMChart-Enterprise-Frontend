@@ -141,7 +141,7 @@ export async function onboardEnterprise(
       billing_email: payload.billing_email,
       main_admin_name: payload.main_admin_name,
       main_admin_email: payload.main_admin_email,
-      dev_mock_dns_record: payload.dev_mock_dns_record || undefined,
+      dev_mock_dns_record: payload.dev_mock_dns_record ?? undefined,
     }),
   });
 }

@@ -62,7 +62,7 @@ describe('SuperAdmin Auth Cards (3-Tier Sequential MFA)', () => {
   });
 
   describe('SuperAdminVerifyEmailCard (Step 2)', () => {
-    it('renders token input and submits verification token', async () => {
+    it('renders empty token input and submits manually entered verification token', async () => {
       const handleVerify = vi.fn().mockResolvedValue(undefined);
       const handleBack = vi.fn();
 
@@ -70,15 +70,16 @@ describe('SuperAdmin Auth Cards (3-Tier Sequential MFA)', () => {
         <SuperAdminVerifyEmailCard
           isLoading={false}
           errorMessage={null}
-          devEmailToken={null}
           onVerify={handleVerify}
           onBack={handleBack}
         />
       );
 
-      expect(screen.getByLabelText(/Email Verification Token/i)).toBeInTheDocument();
+      const input = screen.getByLabelText(/Email Verification Token/i) as HTMLInputElement;
+      expect(input).toBeInTheDocument();
+      expect(input.value).toBe('');
 
-      fireEvent.change(screen.getByLabelText(/Email Verification Token/i), {
+      fireEvent.change(input, {
         target: { value: 'test-email-token-123' },
       });
 
@@ -92,47 +93,28 @@ describe('SuperAdmin Auth Cards (3-Tier Sequential MFA)', () => {
       expect(handleBack).toHaveBeenCalled();
     });
 
-    it('auto-fills token when devEmailToken is provided', async () => {
-      const handleVerify = vi.fn().mockResolvedValue(undefined);
+    it('reads token from URL search parameters on mount and cleans up URL', () => {
+      const replaceStateSpy = vi.spyOn(window.history, 'replaceState');
+      window.history.pushState({}, '', '/super-admin/verify-email?token=url-parsed-token');
 
-      render(
-        <SuperAdminVerifyEmailCard
-          isLoading={false}
-          errorMessage={null}
-          devEmailToken="dev-seed-token-abc"
-          onVerify={handleVerify}
-          onBack={vi.fn()}
-        />
-      );
+      try {
+        render(
+          <SuperAdminVerifyEmailCard
+            isLoading={false}
+            errorMessage={null}
+            onVerify={vi.fn()}
+            onBack={vi.fn()}
+          />
+        );
 
-      const input = screen.getByLabelText(/Email Verification Token/i) as HTMLInputElement;
-      expect(input.value).toBe('dev-seed-token-abc');
-
-      fireEvent.click(screen.getByRole('button', { name: /Validate Email Link/i }));
-      await waitFor(() => {
-        expect(handleVerify).toHaveBeenCalledWith('dev-seed-token-abc');
-      });
-    });
-
-    it('reads token from URL search parameters on mount', () => {
-      const originalLocation = window.location;
-      delete (window as any).location;
-      window.location = { ...originalLocation, search: '?token=url-parsed-token' } as any;
-
-      render(
-        <SuperAdminVerifyEmailCard
-          isLoading={false}
-          errorMessage={null}
-          devEmailToken={null}
-          onVerify={vi.fn()}
-          onBack={vi.fn()}
-        />
-      );
-
-      const input = screen.getByLabelText(/Email Verification Token/i) as HTMLInputElement;
-      expect(input.value).toBe('url-parsed-token');
-
-      window.location = originalLocation;
+        const input = screen.getByLabelText(/Email Verification Token/i) as HTMLInputElement;
+        expect(input.value).toBe('url-parsed-token');
+        expect(replaceStateSpy).toHaveBeenCalledWith({}, '', '/super-admin/verify-email');
+        expect(window.location.search).toBe('');
+      } finally {
+        replaceStateSpy.mockRestore();
+        window.history.pushState({}, '', '/super-admin');
+      }
     });
 
     it('does not call onVerify when token input is empty or whitespace', async () => {
@@ -141,7 +123,6 @@ describe('SuperAdmin Auth Cards (3-Tier Sequential MFA)', () => {
         <SuperAdminVerifyEmailCard
           isLoading={false}
           errorMessage={null}
-          devEmailToken={null}
           onVerify={handleVerify}
           onBack={vi.fn()}
         />
@@ -158,7 +139,6 @@ describe('SuperAdmin Auth Cards (3-Tier Sequential MFA)', () => {
         <SuperAdminVerifyEmailCard
           isLoading={true}
           errorMessage={null}
-          devEmailToken={null}
           onVerify={vi.fn()}
           onBack={vi.fn()}
         />
@@ -173,7 +153,6 @@ describe('SuperAdmin Auth Cards (3-Tier Sequential MFA)', () => {
         <SuperAdminVerifyEmailCard
           isLoading={false}
           errorMessage="TOKEN_EXPIRED"
-          devEmailToken={null}
           onVerify={vi.fn()}
           onBack={vi.fn()}
         />

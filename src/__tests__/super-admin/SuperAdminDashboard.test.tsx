@@ -2,9 +2,11 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import React from 'react';
 import { SuperAdminDashboard } from '../../super-admin/components/dashboard/SuperAdminDashboard';
+import { EnterpriseRosterView } from '../../super-admin/components/dashboard/EnterpriseRosterView';
 import { SuperAdminApp } from '../../super-admin/SuperAdminApp';
 import { useSuperAdminStore } from '../../super-admin/store/useSuperAdminStore';
 import * as superAdminApi from '../../super-admin/services/superAdminApi';
+import * as enterpriseApi from '../../services/enterpriseApi';
 
 vi.mock('../../super-admin/services/superAdminApi');
 
@@ -12,6 +14,10 @@ describe('SuperAdminDashboard and SuperAdminApp', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     useSuperAdminStore.getState().reset();
+    vi.spyOn(enterpriseApi, 'getSystemEnvironment').mockResolvedValue({
+      environment: 'local_dev',
+      label: 'Local Testing',
+    });
   });
 
   describe('SuperAdminDashboard', () => {
@@ -104,6 +110,9 @@ describe('SuperAdminDashboard and SuperAdminApp', () => {
       fireEvent.change(screen.getByLabelText(/Billing Email/i), { target: { value: 'billing@betaholdings.com' } });
       fireEvent.change(screen.getByLabelText(/Designated Main Admin Name/i), { target: { value: 'Jane Admin' } });
       fireEvent.change(screen.getByLabelText(/Main Admin Email/i), { target: { value: 'admin@betaholdings.com' } });
+      fireEvent.change(screen.getByLabelText(/Simulated DNS TXT Record/i), {
+        target: { value: 'jermchart-verification=beta123' },
+      });
       fireEvent.change(screen.getByLabelText(/Super Admin TOTP Authorization/i), { target: { value: '123456' } });
 
       fireEvent.click(screen.getByRole('button', { name: /Stage Enterprise Onboarding/i }));
@@ -258,6 +267,99 @@ describe('SuperAdminDashboard and SuperAdminApp', () => {
         expect(superAdminApi.logoutSuperAdmin).toHaveBeenCalled();
       });
     });
+
+    it('normalizes lowercase status, falls back domain/date, uses pending_mutation_id, and refreshes on click/focus', async () => {
+      vi.mocked(superAdminApi.listEnterprises).mockResolvedValue([]);
+      vi.mocked(superAdminApi.cancelPendingMutation).mockResolvedValueOnce({ message: 'Cancelled' });
+
+      useSuperAdminStore.setState({
+        authStage: 'authenticated',
+        adminProfile: { id: 'admin-1', email: 'admin@jermchart.local', role: 'super_admin', is_active: true },
+        enterprises: [
+          {
+            id: 'ent-active-lower',
+            name: 'Lowercase Active Ltd',
+            status: 'active',
+            main_admin_email: 'ceo@lowercasecorp.com',
+          },
+          {
+            id: 'ent-pending-fallback',
+            name: 'Fallback Pending Ltd',
+            status: '',
+            main_admin_email: 'invalid-email-without-at',
+            has_pending_verification: true,
+            pending_mutation_id: 'mut-999',
+          },
+          {
+            id: 'ent-minimal-no-email',
+            name: 'Minimal No Email Ltd',
+            status: 'ACTIVE',
+          },
+        ],
+      });
+
+      render(<SuperAdminDashboard />);
+
+      expect(screen.getAllByText('ACTIVE')).toHaveLength(2);
+      expect(screen.getByText('lowercasecorp.com')).toBeInTheDocument();
+      expect(screen.getByText('PENDING_VERIFICATION')).toBeInTheDocument();
+      expect(screen.getAllByText('—')).toHaveLength(3);
+
+      // Cancel uses pending_mutation_id when provided
+      fireEvent.click(screen.getByRole('button', { name: /Cancel Staged Mutation/i }));
+      fireEvent.change(screen.getByLabelText(/Super Admin TOTP/i), { target: { value: '112233' } });
+      fireEvent.click(screen.getByRole('button', { name: /Confirm Cancellation/i }));
+
+      await waitFor(() => {
+        expect(superAdminApi.cancelPendingMutation).toHaveBeenCalledWith(
+          'mut-999',
+          'Super Admin requested cancellation',
+          '112233'
+        );
+      });
+
+      // Manual Refresh button click triggers fetchEnterprises
+      const callsBeforeRefresh = vi.mocked(superAdminApi.listEnterprises).mock.calls.length;
+      fireEvent.click(screen.getByRole('button', { name: /Refresh/i }));
+      await waitFor(() => {
+        expect(vi.mocked(superAdminApi.listEnterprises).mock.calls.length).toBe(callsBeforeRefresh + 1);
+      });
+
+      // Window focus on 'tenants' tab refreshes enterprises
+      fireEvent(window, new Event('focus'));
+      await waitFor(() => {
+        expect(vi.mocked(superAdminApi.listEnterprises).mock.calls.length).toBe(callsBeforeRefresh + 2);
+      });
+
+      // Switching to 'audit' tab ignores window focus enterprise refresh
+      vi.mocked(superAdminApi.listAuditLogs).mockResolvedValueOnce([]);
+      fireEvent.click(screen.getByRole('tab', { name: /Audit Ledger/i }));
+      fireEvent(window, new Event('focus'));
+      expect(vi.mocked(superAdminApi.listEnterprises).mock.calls.length).toBe(callsBeforeRefresh + 2);
+    });
+
+    it('renders EnterpriseRosterView without onRefresh and shows loading state on Refresh when provided', () => {
+      const { rerender } = render(
+        <EnterpriseRosterView
+          enterprises={[]}
+          isLoading={false}
+          onOpenOnboard={vi.fn()}
+          onCancelMutation={vi.fn()}
+        />
+      );
+      expect(screen.queryByRole('button', { name: /Refresh/i })).not.toBeInTheDocument();
+
+      rerender(
+        <EnterpriseRosterView
+          enterprises={[]}
+          isLoading={true}
+          onOpenOnboard={vi.fn()}
+          onCancelMutation={vi.fn()}
+          onRefresh={vi.fn()}
+        />
+      );
+      expect(screen.getByRole('button', { name: /Refresh/i })).toBeDisabled();
+    });
   });
 
   describe('SuperAdminApp (Top-Level State Router)', () => {
@@ -274,7 +376,6 @@ describe('SuperAdminDashboard and SuperAdminApp', () => {
     it('renders email_pending card and handles back navigation', async () => {
       useSuperAdminStore.setState({
         authStage: 'email_pending',
-        devEmailToken: 'dev-token-999',
       });
 
       render(<SuperAdminApp />);

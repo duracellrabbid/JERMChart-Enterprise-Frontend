@@ -307,12 +307,15 @@ export const EnterpriseChartWorkspace: React.FC = () => {
           defaultProvider: llmStatus.default_provider,
         }
       : null,
-    onAnalyzeImage: async (base64Image, mimeType, provider) => {
-      const resp = await enterpriseApi.analyzeOcrImage({
-        image_base64: base64Image,
-        mime_type: mimeType,
-        provider,
-      });
+    onAnalyzeImage: async (base64Image, mimeType, provider, signal) => {
+      const resp = await enterpriseApi.analyzeOcrImage(
+        {
+          image_base64: base64Image,
+          mime_type: mimeType,
+          provider,
+        },
+        signal
+      );
       return resp.raw_json;
     },
   };

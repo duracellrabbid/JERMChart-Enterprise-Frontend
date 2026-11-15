@@ -17,7 +17,6 @@ export type SuperAdminAuthStage = 'credentials' | 'email_pending' | 'totp_challe
 export interface SuperAdminState {
   authStage: SuperAdminAuthStage;
   totpPendingToken: string | null;
-  devEmailToken: string | null;
   adminProfile: SuperAdminProfile | null;
   enterprises: EnterpriseSummaryItem[];
   auditLogs: AuditLogSummary[];
@@ -43,7 +42,6 @@ export interface SuperAdminState {
 const initialState = {
   authStage: 'credentials' as SuperAdminAuthStage,
   totpPendingToken: null as string | null,
-  devEmailToken: null as string | null,
   adminProfile: null as SuperAdminProfile | null,
   enterprises: [] as EnterpriseSummaryItem[],
   auditLogs: [] as AuditLogSummary[],
@@ -71,10 +69,9 @@ export const useSuperAdminStore = create<SuperAdminState>((set, get) => ({
   login: async (email, password) => {
     set({ isLoading: true, error: null });
     try {
-      const res = await superAdminApi.loginSuperAdmin(email, password);
+      await superAdminApi.loginSuperAdmin(email, password);
       set({
         authStage: 'email_pending',
-        devEmailToken: res.dev_email_token || null,
         isLoading: false,
       });
     } catch (err) {
@@ -114,7 +111,6 @@ export const useSuperAdminStore = create<SuperAdminState>((set, get) => ({
         authStage: 'authenticated',
         adminProfile: profile,
         totpPendingToken: null,
-        devEmailToken: null,
         isLoading: false,
       });
     } catch (err) {
@@ -134,8 +130,9 @@ export const useSuperAdminStore = create<SuperAdminState>((set, get) => ({
         isLoading: false,
       });
     } catch {
+      const hasEmailToken = Boolean(new URLSearchParams(window.location.search).get('token'));
       set({
-        authStage: 'credentials',
+        authStage: hasEmailToken ? 'email_pending' : 'credentials',
         adminProfile: null,
         isLoading: false,
       });
