@@ -69,6 +69,7 @@ describe('domainValidation - validateCorporateEmail', () => {
     expect(validateCorporateEmail('user@localhost').isValid).toBe(false);
     expect(validateCorporateEmail('user@corp domain.com').isValid).toBe(false);
     expect(validateCorporateEmail('user@corp!domain.com').isValid).toBe(false);
+    expect(validateCorporateEmail('user with space@acme.com').isValid).toBe(false);
   });
 
   it('rejects domain labels with leading/trailing hyphens or exceeding 63 chars', () => {

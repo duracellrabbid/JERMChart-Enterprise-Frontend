@@ -1,7 +1,10 @@
 /**
- * Linear O(N) enterprise corporate email validator.
+ * Enterprise corporate email validator backed by validator.js.
  * Strictly adheres to Rule 5 (ReDoS-free, zero superlinear regex) and Rule 4 (cognitive complexity < 15).
  */
+
+import isEmail from 'validator/es/lib/isEmail';
+import isFQDN from 'validator/es/lib/isFQDN';
 
 export interface ValidationResult {
   isValid: boolean;
@@ -12,47 +15,14 @@ export interface ValidationResult {
 
 const MAX_EMAIL_LENGTH = 320;
 const MAX_LOCAL_PART_LENGTH = 64;
-const MAX_DOMAIN_LABEL_LENGTH = 63;
 
-function isAlphaNumericOrHyphen(char: string): boolean {
-  const code = char.charCodeAt(0);
-  const isLower = code >= 97 && code <= 122; // a-z
-  const isDigit = code >= 48 && code <= 57; // 0-9
-  const isHyphen = code === 45; // -
-  return isLower || isDigit || isHyphen;
-}
-
-function validateDomainLabel(label: string): string | null {
-  if (label.length === 0 || label.length > MAX_DOMAIN_LABEL_LENGTH) {
-    return 'Domain label length must be between 1 and 63 characters.';
-  }
-  if (label.startsWith('-') || label.endsWith('-')) {
-    return 'Domain label cannot start or end with a hyphen.';
-  }
-  for (let i = 0; i < label.length; i++) {
-    if (!isAlphaNumericOrHyphen(label[i])) {
-      return 'Domain contains illegal characters.';
-    }
-  }
-  return null;
-}
-
-function validateDomainStructure(domain: string): string | null {
-  if (domain.startsWith('.') || domain.endsWith('.') || domain.includes('..')) {
-    return 'Invalid domain structure.';
-  }
-  if (!domain.includes('.')) {
-    return 'Domain must include top-level domain.';
-  }
-
-  const labels = domain.split('.');
-  for (const label of labels) {
-    const error = validateDomainLabel(label);
-    if (error) {
-      return error;
-    }
-  }
-  return null;
+function failureResult(error: string, domain = ''): ValidationResult {
+  return {
+    isValid: false,
+    normalizedEmail: '',
+    domain,
+    error,
+  };
 }
 
 function checkEmailParts(email: string): { localPart: string; domain: string } | string {
@@ -86,52 +56,41 @@ export function validateCorporateEmail(email: string, expectedDomain?: string): 
   const trimmed = (email || '').trim();
 
   if (!trimmed) {
-    return {
-      isValid: false,
-      normalizedEmail: '',
-      domain: '',
-      error: 'Email address cannot be empty.',
-    };
+    return failureResult('Email address cannot be empty.');
   }
-
   if (trimmed.length > MAX_EMAIL_LENGTH) {
-    return {
-      isValid: false,
-      normalizedEmail: '',
-      domain: '',
-      error: `Email exceeds maximum allowed length of ${MAX_EMAIL_LENGTH} characters.`,
-    };
+    return failureResult(`Email exceeds maximum allowed length of ${MAX_EMAIL_LENGTH} characters.`);
   }
 
   const parts = checkEmailParts(trimmed);
   if (typeof parts === 'string') {
-    return {
-      isValid: false,
-      normalizedEmail: '',
-      domain: '',
-      error: parts,
-    };
+    return failureResult(parts);
   }
 
-  const domainError = validateDomainStructure(parts.domain);
-  if (domainError) {
-    return {
-      isValid: false,
-      normalizedEmail: '',
-      domain: parts.domain,
-      error: domainError,
-    };
+  if (
+    !isFQDN(parts.domain, {
+      require_tld: true,
+      allow_underscores: false,
+      allow_trailing_dot: false,
+    })
+  ) {
+    return failureResult('Invalid corporate domain structure.', parts.domain);
+  }
+
+  if (!isEmail(trimmed)) {
+    return failureResult('Invalid email address format.', parts.domain);
   }
 
   if (expectedDomain) {
-    const cleanExpected = expectedDomain.trim().toLowerCase().replace(/^@+/, '');
+    let cleanExpected = expectedDomain.trim().toLowerCase();
+    while (cleanExpected.startsWith('@')) {
+      cleanExpected = cleanExpected.slice(1);
+    }
     if (parts.domain !== cleanExpected) {
-      return {
-        isValid: false,
-        normalizedEmail: '',
-        domain: parts.domain,
-        error: `Email domain '${parts.domain}' does not match corporate domain '${cleanExpected}'.`,
-      };
+      return failureResult(
+        `Email domain '${parts.domain}' does not match corporate domain '${cleanExpected}'.`,
+        parts.domain,
+      );
     }
   }
 

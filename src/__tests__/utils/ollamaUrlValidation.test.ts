@@ -64,9 +64,10 @@ describe('validateEnterpriseOllamaUrl (TDD & Security SSRF defenses)', () => {
     expect(validateEnterpriseOllamaUrl('http://169.254.1.1:11434').isValid).toBe(false);
   });
 
-  it('rejects IPv4 multicast and reserved', () => {
+  it('rejects IPv4 multicast and reserved (including RFC 3849 documentation IPv6)', () => {
     expect(validateEnterpriseOllamaUrl('http://224.0.0.1:11434').isValid).toBe(false);
     expect(validateEnterpriseOllamaUrl('http://240.0.0.1:11434').isValid).toBe(false);
+    expect(validateEnterpriseOllamaUrl('http://[2001:db8::1]:11434').isValid).toBe(false);
   });
 
   it('rejects IPv6 loopback ([::1])', () => {
@@ -95,10 +96,10 @@ describe('validateEnterpriseOllamaUrl (TDD & Security SSRF defenses)', () => {
       normalizedUrl: 'https://ai-cluster.company.net',
     });
 
-    const res3 = validateEnterpriseOllamaUrl('http://[2001:db8::1]:11434');
+    const res3 = validateEnterpriseOllamaUrl('http://[fd00::1]:11434');
     expect(res3).toEqual({
       isValid: true,
-      normalizedUrl: 'http://[2001:db8::1]:11434',
+      normalizedUrl: 'http://[fd00::1]:11434',
     });
   });
 

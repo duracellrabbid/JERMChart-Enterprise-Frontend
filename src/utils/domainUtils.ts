@@ -3,31 +3,9 @@
  * Strictly adheres to Rule 4 (cognitive complexity < 15) and Rule 5 (linear string operations).
  */
 
-const PUBLIC_DOMAINS = new Set([
-  'gmail.com',
-  'googlemail.com',
-  'outlook.com',
-  'hotmail.com',
-  'live.com',
-  'msn.com',
-  'yahoo.com',
-  'ymail.com',
-  'yahoo.co.uk',
-  'aol.com',
-  'icloud.com',
-  'me.com',
-  'mac.com',
-  'proton.me',
-  'protonmail.com',
-  'zoho.com',
-  'mail.com',
-  'gmx.com',
-  'gmx.net',
-  'fastmail.com',
-  'yandex.com',
-  'yandex.ru',
-  'tutanota.com',
-]);
+import publicEmailDomains from './publicEmailDomains.json';
+
+const PUBLIC_DOMAINS = new Set<string>(publicEmailDomains);
 
 /**
  * Check if domain or parent domain matches a consumer webmail domain in linear O(n) time.
