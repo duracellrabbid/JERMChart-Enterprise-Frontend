@@ -35,6 +35,9 @@ export interface AdminLlmConfigModalProps {
 
 export const GEMINI_MODEL_OPTIONS = [
   { id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash (Recommended · Fast Vision)' },
+  { id: 'gemini-3.7-flash', label: 'Gemini 3.7 Flash (Stable Hybrid)' },
+  { id: 'gemini-3.5-flash', label: 'Gemini 3.5 Flash (Predecessor Flash)' },
+  { id: 'gemini-3.1-pro-preview', label: 'Gemini 3.1 Pro (Deep Reasoning)' },
   { id: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro (Complex Reasoning)' },
   { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash (General Purpose)' },
 ];

@@ -395,6 +395,9 @@ describe('AdminLlmConfigModal (TDD & Full Integration)', () => {
 
     // Change Gemini model
     const geminiSelect = screen.getByRole('combobox');
+    expect(screen.getByRole('option', { name: /Gemini 3\.7 Flash/i })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: /Gemini 3\.5 Flash/i })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: /Gemini 3\.1 Pro/i })).toBeInTheDocument();
     fireEvent.change(geminiSelect, { target: { value: 'gemini-2.5-pro' } });
     expect(geminiSelect).toHaveValue('gemini-2.5-pro');
 
