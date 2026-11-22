@@ -261,36 +261,39 @@ export const EnterpriseChartWorkspace: React.FC = () => {
   const headerLeftSlot = (
     <button
       onClick={handleBackToDashboard}
-      className="flex items-center gap-1.5 px-3 py-1.5 bg-[#0c1017] hover:bg-[#151d2d] text-slate-200 text-xs rounded-sm border border-[#1e2638] hover:border-amber-500/50 transition cursor-pointer"
+      title="Back to Dashboard"
+      className="inline-flex items-center justify-center gap-1.5 h-8 px-2.5 bg-[#0c1017] hover:bg-[#151d2d] text-slate-200 text-xs font-medium rounded-md border border-[#1e2638] hover:border-amber-500/50 whitespace-nowrap shrink-0 transition cursor-pointer"
     >
-      <ArrowLeft className="w-3.5 h-3.5 text-amber-500" />
+      <ArrowLeft className="w-3.5 h-3.5 text-amber-500 shrink-0" />
       <span>Back to Dashboard</span>
     </button>
   );
 
   // Header Right Slot: Permission Badge & Save Button
   const isReadOnly = activePermission === 'READ_ONLY';
+  const versionLabel = activeVersion ?? 1;
   const headerRightSlot = (
-    <div className="flex items-center gap-2">
+    <div className="flex items-center gap-2 shrink-0">
       <span
-        className={`px-2 py-0.5 text-xs font-semibold rounded-sm flex items-center gap-1 ${
+        className={`inline-flex items-center justify-center gap-1.5 h-8 px-2.5 text-xs font-semibold rounded-md whitespace-nowrap shrink-0 ${
           isReadOnly
             ? 'bg-amber-950/60 text-amber-300 border border-amber-700/60'
             : 'bg-emerald-950/60 text-emerald-300 border border-emerald-700/60'
         }`}
       >
-        <Shield className="w-3 h-3" />
-        {isReadOnly ? 'Read-Only' : 'Read/Write'}
+        <Shield className="w-3.5 h-3.5 shrink-0" />
+        <span>{isReadOnly ? 'Read-Only' : 'Read/Write'}</span>
       </span>
 
       {!isReadOnly && (
         <button
           onClick={handleSaveToCloud}
           disabled={!hasUnsavedChanges || isSaving}
-          className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-600 hover:bg-amber-500 disabled:opacity-40 disabled:cursor-not-allowed text-[#07090e] font-semibold text-xs rounded-sm shadow-sm transition cursor-pointer border border-amber-500/80"
+          title={`Save to Cloud (v${versionLabel}) · Vault Commit`}
+          className="inline-flex items-center justify-center gap-1.5 h-8 px-3 bg-amber-600 hover:bg-amber-500 disabled:opacity-40 disabled:cursor-not-allowed text-[#07090e] font-semibold text-xs rounded-md shadow-sm whitespace-nowrap shrink-0 transition cursor-pointer border border-amber-500/80"
         >
-          <Shield className="w-3.5 h-3.5" />
-          <span>{isSaving ? 'Committing to Vault...' : `Save to Cloud (v${activeVersion ?? 1}) · Vault Commit`}</span>
+          <Shield className="w-3.5 h-3.5 shrink-0" />
+          <span>{isSaving ? 'Committing...' : `Save to Cloud (v${versionLabel})`}</span>
         </button>
       )}
     </div>
@@ -316,7 +319,12 @@ export const EnterpriseChartWorkspace: React.FC = () => {
         },
         signal
       );
-      return resp.raw_json;
+      return {
+        raw_json:
+          typeof resp.raw_json === 'string'
+            ? resp.raw_json
+            : JSON.stringify(resp.raw_json),
+      };
     },
   };
 

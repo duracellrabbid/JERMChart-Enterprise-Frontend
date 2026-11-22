@@ -8,6 +8,8 @@ import { useStructureStore } from '@client/store/useStructureStore';
 
 vi.mock('../../../services/enterpriseApi');
 
+let lastOcrResult: unknown = undefined;
+
 vi.mock('@client/App', () => ({
   default: ({ headerLeftSlot, headerRightSlot, hideSettingsButton, enterpriseOcr }: any) => (
     <div
@@ -21,7 +23,7 @@ vi.mock('@client/App', () => ({
         <button
           data-testid="mock-trigger-ocr"
           onClick={async () => {
-            await enterpriseOcr.onAnalyzeImage('mock_b6b4', 'image/png', 'gemini');
+            lastOcrResult = await enterpriseOcr.onAnalyzeImage('mock_b6b4', 'image/png', 'gemini');
           }}
         >
           Trigger OCR
@@ -90,10 +92,24 @@ describe('EnterpriseChartWorkspace (TDD)', () => {
 
       render(<EnterpriseChartWorkspace />);
 
-      // Injected slots exist
-      expect(screen.getByRole('button', { name: /Back to Dashboard/i })).toBeInTheDocument();
-      expect(screen.getByText('Read/Write')).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: /Save to Cloud \(v3\)/i })).toBeInTheDocument();
+      // Injected slots exist with uniform single-line h-8 sizing
+      const backBtn = screen.getByRole('button', { name: /Back to Dashboard/i });
+      const permissionBadge = screen.getByText('Read/Write').closest('span[class*="h-8"]');
+      const saveBtn = screen.getByRole('button', { name: /Save to Cloud \(v3\)/i });
+
+      expect(backBtn).toBeInTheDocument();
+      expect(backBtn.className).toContain('h-8');
+      expect(backBtn.className).toContain('whitespace-nowrap');
+      expect(backBtn.className).toContain('shrink-0');
+
+      expect(permissionBadge).toBeInTheDocument();
+      expect(permissionBadge?.className).toContain('whitespace-nowrap');
+      expect(permissionBadge?.className).toContain('shrink-0');
+
+      expect(saveBtn).toBeInTheDocument();
+      expect(saveBtn.className).toContain('h-8');
+      expect(saveBtn.className).toContain('whitespace-nowrap');
+      expect(saveBtn.className).toContain('shrink-0');
 
       // Structure store settings synced
       expect(useStructureStore.getState().isReadOnly).toBe(false);
@@ -444,9 +460,19 @@ describe('EnterpriseChartWorkspace (TDD)', () => {
         ollama_model: 'llama3.2-vision:latest',
         default_provider: 'gemini',
       });
-      vi.mocked(enterpriseApi.analyzeOcrImage).mockResolvedValueOnce({
-        raw_json: { chart: { title: 'Vision OCR Result' } },
-      });
+      const ocrPayload = {
+        chartTitle: 'Vision OCR Result',
+        entities: [{ tempId: 'e1', name: 'Acme Trust', type: 'Trust', jurisdiction: 'Singapore' }],
+        relationships: [],
+        warnings: [],
+      };
+      vi.mocked(enterpriseApi.analyzeOcrImage)
+        .mockResolvedValueOnce({
+          raw_json: ocrPayload,
+        })
+        .mockResolvedValueOnce({
+          raw_json: JSON.stringify(ocrPayload) as unknown as Record<string, unknown>,
+        });
 
       useEnterpriseStore.setState({
         sessionState: 'aal2_authenticated',
@@ -466,7 +492,8 @@ describe('EnterpriseChartWorkspace (TDD)', () => {
       expect(clientApp).toHaveAttribute('data-hidesettings', 'true');
       expect(clientApp).toHaveAttribute('data-hasocr', 'true');
 
-      // Test trigger OCR adapter method
+      // Test trigger OCR adapter method (object raw_json -> stringified { raw_json })
+      lastOcrResult = undefined;
       const triggerBtn = screen.getByTestId('mock-trigger-ocr');
       fireEvent.click(triggerBtn);
 
@@ -479,6 +506,18 @@ describe('EnterpriseChartWorkspace (TDD)', () => {
           },
           undefined
         );
+        expect(lastOcrResult).toEqual({
+          raw_json: JSON.stringify(ocrPayload),
+        });
+      });
+
+      // Test string passthrough branch
+      lastOcrResult = undefined;
+      fireEvent.click(triggerBtn);
+      await waitFor(() => {
+        expect(lastOcrResult).toEqual({
+          raw_json: JSON.stringify(ocrPayload),
+        });
       });
     });
   });
