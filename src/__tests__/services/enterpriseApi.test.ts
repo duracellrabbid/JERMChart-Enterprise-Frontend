@@ -519,4 +519,37 @@ describe('enterpriseApi service', () => {
       );
     });
   });
+
+  describe('MFA Rotation & Account Recovery Endpoints', () => {
+    it('calls MFA status, rotation, backup regeneration, recovery, and admin reset endpoints', async () => {
+      vi.mocked(global.fetch).mockResolvedValue({
+        ok: true,
+        json: async () => ({ requests: [], backup_codes: ['A-B-C'] }),
+      } as any);
+
+      await enterpriseApi.getMfaStatus();
+      await enterpriseApi.startTotpRotation('123456');
+      await enterpriseApi.confirmTotpRotation('654321');
+      await enterpriseApi.regenerateBackupCodes('123456');
+      await enterpriseApi.requestMfaRecovery('Lost phone');
+      await enterpriseApi.requestMfaRecovery();
+      await enterpriseApi.getMfaRecoveryStatus();
+      const q = await enterpriseApi.listMfaRecoveryRequests();
+      expect(q).toEqual([]);
+      await enterpriseApi.adminResetUserMfa('u1', '123456', 'Verified');
+      await enterpriseApi.adminResetUserMfa('u1', '123456');
+      await enterpriseApi.denyMfaRecoveryRequest('r1', 'Not verified');
+      await enterpriseApi.denyMfaRecoveryRequest('r1');
+
+      expect(global.fetch).toHaveBeenCalledWith('/api/v1/auth/mfa/status', expect.any(Object));
+      expect(global.fetch).toHaveBeenCalledWith('/api/v1/auth/totp/rotate/start', expect.any(Object));
+      expect(global.fetch).toHaveBeenCalledWith('/api/v1/auth/totp/rotate/confirm', expect.any(Object));
+      expect(global.fetch).toHaveBeenCalledWith('/api/v1/auth/totp/backup-codes/regenerate', expect.any(Object));
+      expect(global.fetch).toHaveBeenCalledWith('/api/v1/auth/mfa/recovery-request', expect.any(Object));
+      expect(global.fetch).toHaveBeenCalledWith('/api/v1/auth/mfa/recovery-request/status', expect.any(Object));
+      expect(global.fetch).toHaveBeenCalledWith('/api/v1/users/mfa-recovery-requests', expect.any(Object));
+      expect(global.fetch).toHaveBeenCalledWith('/api/v1/users/u1/mfa-reset', expect.any(Object));
+      expect(global.fetch).toHaveBeenCalledWith('/api/v1/users/mfa-recovery-requests/r1/deny', expect.any(Object));
+    });
+  });
 });

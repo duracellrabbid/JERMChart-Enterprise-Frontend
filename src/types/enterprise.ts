@@ -58,6 +58,49 @@ export interface TotpVerifyResponse {
   success?: boolean;
 }
 
+export interface MfaStatusResponse {
+  mfa_enrolled: boolean;
+  backup_codes_remaining: number;
+  backup_codes_total: number;
+  authenticated_via_backup_code: boolean;
+  has_pending_rotation: boolean;
+}
+
+export interface TotpRotateStartResponse {
+  provisioning_uri: string;
+  secret: string;
+  qr_code_svg: string;
+  expires_at: string;
+}
+
+export interface BackupCodesResponse {
+  backup_codes: string[];
+}
+
+export interface MfaRecoveryRequestItem {
+  request_id: string;
+  status: string;
+  escalated_to_super_admin: boolean;
+  reason: string | null;
+  requested_at: string;
+  expires_at: string;
+}
+
+export interface MfaRecoveryStatusResponse {
+  pending_request: MfaRecoveryRequestItem | null;
+}
+
+export interface AdminMfaRecoveryQueueItem {
+  id: string;
+  user_id: string;
+  user_email: string;
+  user_role: 'admin' | 'user';
+  escalated_to_super_admin: boolean;
+  reason: string | null;
+  requested_at: string;
+  expires_at: string;
+}
+
 export interface UsersListResponse {
   users: EnterpriseUser[];
   admin_count: number;

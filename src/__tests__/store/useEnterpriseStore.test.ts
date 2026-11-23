@@ -593,5 +593,22 @@ describe('useEnterpriseStore', () => {
       expect(state.activeChartId).toBeNull();
       expect(state.activeChartData).toBeNull();
     });
+
+    it('fetchMfaStatus populates mfaStatus and ignores errors gracefully', async () => {
+      const mockStatus = {
+        mfa_enrolled: true,
+        backup_codes_remaining: 3,
+        backup_codes_total: 3,
+        authenticated_via_backup_code: false,
+        has_pending_rotation: false,
+      };
+      vi.mocked(enterpriseApi.getMfaStatus).mockResolvedValueOnce(mockStatus);
+      await useEnterpriseStore.getState().fetchMfaStatus();
+      expect(useEnterpriseStore.getState().mfaStatus).toEqual(mockStatus);
+
+      vi.mocked(enterpriseApi.getMfaStatus).mockRejectedValueOnce(new Error('Network fail'));
+      await useEnterpriseStore.getState().fetchMfaStatus();
+      expect(useEnterpriseStore.getState().mfaStatus).toEqual(mockStatus);
+    });
   });
 });

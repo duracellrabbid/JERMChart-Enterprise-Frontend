@@ -11,6 +11,12 @@ import type {
   MagicLinkExchangeResponse,
   TotpSetupResponse,
   TotpVerifyResponse,
+  MfaStatusResponse,
+  TotpRotateStartResponse,
+  BackupCodesResponse,
+  MfaRecoveryRequestItem,
+  MfaRecoveryStatusResponse,
+  AdminMfaRecoveryQueueItem,
   UsersListResponse,
   VerifyMutationResponse,
   EnterpriseLlmConfig,
@@ -135,6 +141,79 @@ export async function logout(): Promise<void> {
   await apiFetch<{ message: string }>('/api/v1/auth/logout', {
     method: 'POST',
   });
+}
+
+// --- Self-Service MFA Rotation & Recovery Endpoints ---
+
+export async function getMfaStatus(): Promise<MfaStatusResponse> {
+  return apiFetch<MfaStatusResponse>('/api/v1/auth/mfa/status');
+}
+
+export async function startTotpRotation(verificationCode: string): Promise<TotpRotateStartResponse> {
+  return apiFetch<TotpRotateStartResponse>('/api/v1/auth/totp/rotate/start', {
+    method: 'POST',
+    body: JSON.stringify({ verification_code: verificationCode }),
+  });
+}
+
+export async function confirmTotpRotation(newCode: string): Promise<BackupCodesResponse> {
+  return apiFetch<BackupCodesResponse>('/api/v1/auth/totp/rotate/confirm', {
+    method: 'POST',
+    body: JSON.stringify({ new_code: newCode }),
+  });
+}
+
+export async function regenerateBackupCodes(totpCode: string): Promise<BackupCodesResponse> {
+  return apiFetch<BackupCodesResponse>('/api/v1/auth/totp/backup-codes/regenerate', {
+    method: 'POST',
+    body: JSON.stringify({ totp_code: totpCode }),
+  });
+}
+
+export async function requestMfaRecovery(reason?: string): Promise<MfaRecoveryRequestItem> {
+  return apiFetch<MfaRecoveryRequestItem>('/api/v1/auth/mfa/recovery-request', {
+    method: 'POST',
+    body: JSON.stringify({ reason: reason?.trim() || null }),
+  });
+}
+
+export async function getMfaRecoveryStatus(): Promise<MfaRecoveryStatusResponse> {
+  return apiFetch<MfaRecoveryStatusResponse>('/api/v1/auth/mfa/recovery-request/status');
+}
+
+export async function listMfaRecoveryRequests(): Promise<AdminMfaRecoveryQueueItem[]> {
+  const res = await apiFetch<{ requests: AdminMfaRecoveryQueueItem[] }>('/api/v1/users/mfa-recovery-requests');
+  return res.requests;
+}
+
+export async function adminResetUserMfa(
+  userId: string,
+  adminTotpCode: string,
+  reason?: string
+): Promise<{ success: boolean; user_id: string; message: string }> {
+  return apiFetch<{ success: boolean; user_id: string; message: string }>(
+    `/api/v1/users/${encodeURIComponent(userId)}/mfa-reset`,
+    {
+      method: 'POST',
+      body: JSON.stringify({
+        admin_totp_code: adminTotpCode,
+        reason: reason?.trim() || null,
+      }),
+    }
+  );
+}
+
+export async function denyMfaRecoveryRequest(
+  requestId: string,
+  resolutionNote?: string
+): Promise<{ success: boolean; request_id: string; status: string }> {
+  return apiFetch<{ success: boolean; request_id: string; status: string }>(
+    `/api/v1/users/mfa-recovery-requests/${encodeURIComponent(requestId)}/deny`,
+    {
+      method: 'POST',
+      body: JSON.stringify({ resolution_note: resolutionNote?.trim() || null }),
+    }
+  );
 }
 
 // --- User Management Endpoints ---

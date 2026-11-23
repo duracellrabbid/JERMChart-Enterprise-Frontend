@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { KeyRound, ShieldAlert, CheckCircle2, ArrowRight, LogOut, Copy, Check } from 'lucide-react';
+import { KeyRound, ShieldAlert, CheckCircle2, ArrowRight, LogOut, Copy, Check, LifeBuoy } from 'lucide-react';
 import { ThemeToggle } from '@client/components/common/ThemeToggle';
+import * as enterpriseApi from '../../services/enterpriseApi';
 import { useEnterpriseStore } from '../../store/useEnterpriseStore';
-import type { TotpSetupResponse } from '../../types/enterprise';
+import type { MfaRecoveryRequestItem, TotpSetupResponse } from '../../types/enterprise';
 
 export interface MfaChallengePageProps {
   mfaEnrolled?: boolean;
@@ -163,7 +164,7 @@ export const BackupCodesRevealCard: React.FC<BackupCodesRevealCardProps> = ({
     </div>
 
     <div className="rounded-sm border border-border-subtle bg-surface-card p-3 text-[11px] text-text-muted leading-relaxed">
-      <strong className="text-amber-800 dark:text-amber-400">Important:</strong> JERMChart Enterprise support cannot recover 2FA credentials or override tenant keys. You must store these backup codes now.
+      <strong className="text-amber-800 dark:text-amber-400">Important:</strong> Store these backup codes securely. If you lose both your authenticator device and all backup codes, recovery requires administrator identity verification.
     </div>
 
     <button
@@ -181,6 +182,7 @@ interface TotpVerifyFormProps {
   isLoading: boolean;
   errorMessage: string | null;
   onVerify: (code: string) => Promise<void>;
+  onOpenRecovery?: () => void;
 }
 
 function getVerifyButtonLabel(isLoading: boolean, isBackupMode: boolean): string {
@@ -197,6 +199,7 @@ export const TotpVerifyForm: React.FC<TotpVerifyFormProps> = ({
   isLoading,
   errorMessage,
   onVerify,
+  onOpenRecovery,
 }) => {
   const [isBackupMode, setIsBackupMode] = useState(false);
   const [code, setCode] = useState('');
@@ -273,7 +276,7 @@ export const TotpVerifyForm: React.FC<TotpVerifyFormProps> = ({
           {!isLoading && <ArrowRight className="h-4 w-4" />}
         </button>
 
-        <div className="text-center pt-1">
+        <div className="text-center pt-1 space-y-2">
           <button
             type="button"
             onClick={() => {
@@ -285,8 +288,145 @@ export const TotpVerifyForm: React.FC<TotpVerifyFormProps> = ({
           >
             {isBackupMode ? 'Use authenticator app' : 'Use a single-use backup code'}
           </button>
+          {onOpenRecovery && (
+            <div>
+              <button
+                type="button"
+                onClick={onOpenRecovery}
+                className="text-xs text-text-muted hover:text-text-primary transition hover:underline cursor-pointer"
+              >
+                Lost both your authenticator and backup codes?
+              </button>
+            </div>
+          )}
         </div>
       </form>
+    </div>
+  );
+};
+
+interface MfaRecoveryRequestViewProps {
+  onBack: () => void;
+}
+
+export const MfaRecoveryRequestView: React.FC<MfaRecoveryRequestViewProps> = ({ onBack }) => {
+  const [pendingRequest, setPendingRequest] = useState<MfaRecoveryRequestItem | null>(null);
+  const [reason, setReason] = useState('');
+  const [isLoadingStatus, setIsLoadingStatus] = useState(true);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let mounted = true;
+    enterpriseApi
+      .getMfaRecoveryStatus()
+      .then((res) => {
+        if (mounted) {
+          setPendingRequest(res.pending_request);
+        }
+      })
+      .catch(() => {
+        // Ignore status probe error and allow manual submission
+      })
+      .finally(() => {
+        if (mounted) {
+          setIsLoadingStatus(false);
+        }
+      });
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setIsSubmitting(true);
+    try {
+      const req = await enterpriseApi.requestMfaRecovery(reason);
+      setPendingRequest(req);
+    } catch (err: any) {
+      setError(err?.detail || err?.message || 'Failed to submit recovery request');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  if (isLoadingStatus) {
+    return (
+      <div className="text-center py-6 text-xs text-text-muted">
+        Checking recovery request status...
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="text-center space-y-1">
+        <div className="chancery-seal mx-auto h-10 w-10">
+          <LifeBuoy className="h-5 w-5" />
+        </div>
+        <h2 className="text-lg font-bold text-text-primary font-chancery">Account MFA Recovery</h2>
+        <p className="text-xs text-text-muted leading-relaxed">
+          Email-only MFA resets are disabled. An administrator must verify your identity before resetting your authenticator.
+        </p>
+      </div>
+
+      {error && (
+        <div role="alert" className="rounded-sm border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 p-2.5 text-xs text-rose-800 dark:text-rose-300">
+          {error}
+        </div>
+      )}
+
+      {pendingRequest ? (
+        <div className="rounded-sm border border-amber-300 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-950/30 p-4 space-y-2 text-xs">
+          <p className="font-semibold text-amber-800 dark:text-amber-300">
+            Recovery Request Pending
+          </p>
+          <p className="text-text-primary leading-relaxed">
+            {pendingRequest.escalated_to_super_admin
+              ? 'No other active administrators are available in your organization. Please contact Platform Support to verify your corporate identity and reset your authenticator.'
+              : 'Your organization’s administrators have been notified. Please verify your identity with an administrator out-of-band so they can reset your authenticator.'}
+          </p>
+          <p className="text-[11px] text-text-muted font-tabular">
+            Expires: {new Date(pendingRequest.expires_at).toLocaleString()}
+          </p>
+        </div>
+      ) : (
+        <form onSubmit={handleSubmit} className="space-y-3" noValidate>
+          <div>
+            <label htmlFor="recovery-reason-input" className="block text-xs font-semibold uppercase tracking-wider text-text-muted mb-1">
+              Note for Administrator (Optional)
+            </label>
+            <textarea
+              id="recovery-reason-input"
+              rows={2}
+              maxLength={500}
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              placeholder="e.g., Replaced lost corporate phone"
+              className="w-full rounded-sm border border-border-strong bg-surface-bg px-3 py-2 text-xs text-text-primary placeholder:text-text-dim focus:border-accent-primary focus:outline-none focus:ring-1 focus:ring-accent-primary/50"
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={isSubmitting}
+            className="flex w-full items-center justify-center gap-2 rounded-sm bg-accent-primary hover:bg-accent-primary-hover px-4 py-2.5 text-xs font-semibold text-accent-primary-fg transition cursor-pointer disabled:opacity-50"
+          >
+            {isSubmitting ? 'Submitting Request...' : 'Request MFA Recovery'}
+          </button>
+        </form>
+      )}
+
+      <div className="text-center">
+        <button
+          type="button"
+          onClick={onBack}
+          className="text-xs text-text-muted hover:text-text-primary hover:underline cursor-pointer"
+        >
+          Back to verification
+        </button>
+      </div>
     </div>
   );
 };
@@ -298,6 +438,7 @@ export const MfaChallengePage: React.FC<MfaChallengePageProps> = ({
 }) => {
   const [setupData, setSetupData] = useState<TotpSetupResponse | null>(null);
   const [backupCodes, setBackupCodes] = useState<string[] | null>(null);
+  const [isRecoveryMode, setIsRecoveryMode] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
 
   const setupTotp = useEnterpriseStore((s) => s.setupTotp);
@@ -380,11 +521,15 @@ export const MfaChallengePage: React.FC<MfaChallengePageProps> = ({
         />
       );
     }
+    if (isRecoveryMode) {
+      return <MfaRecoveryRequestView onBack={() => setIsRecoveryMode(false)} />;
+    }
     return (
       <TotpVerifyForm
         isLoading={isLoading}
         errorMessage={activeError}
         onVerify={handleVerifyReturning}
+        onOpenRecovery={() => setIsRecoveryMode(true)}
       />
     );
   };

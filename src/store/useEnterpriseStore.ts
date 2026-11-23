@@ -12,6 +12,7 @@ import type {
   EnterpriseUser,
   MagicLinkExchangeResponse,
   MagicLinkRequestResponse,
+  MfaStatusResponse,
   TotpSetupResponse,
   TotpVerifyResponse,
 } from '../types/enterprise';
@@ -21,6 +22,7 @@ export interface EnterpriseState {
   // State
   sessionState: AuthSessionState;
   mfaEnrolled: boolean;
+  mfaStatus: MfaStatusResponse | null;
   currentUser: EnterpriseUser | null;
   users: EnterpriseUser[];
   charts: ChartSummaryItem[];
@@ -33,6 +35,7 @@ export interface EnterpriseState {
 
   // Actions
   checkSession: () => Promise<void>;
+  fetchMfaStatus: () => Promise<void>;
   requestMagicLink: (email: string) => Promise<MagicLinkRequestResponse>;
   exchangeMagicLink: (token: string) => Promise<MagicLinkExchangeResponse>;
   setupTotp: () => Promise<TotpSetupResponse>;
@@ -66,6 +69,7 @@ export interface EnterpriseState {
 const initialState = {
   sessionState: 'unauthenticated' as AuthSessionState,
   mfaEnrolled: false,
+  mfaStatus: null as MfaStatusResponse | null,
   currentUser: null as EnterpriseUser | null,
   users: [] as EnterpriseUser[],
   charts: [] as ChartSummaryItem[],
@@ -129,12 +133,23 @@ export const useEnterpriseStore = create<EnterpriseState>((set, get) => ({
         sessionState: 'aal2_authenticated',
         isLoading: false,
       });
+      void get().fetchMfaStatus();
     } catch {
       set({
         currentUser: null,
+        mfaStatus: null,
         sessionState: 'unauthenticated',
         isLoading: false,
       });
+    }
+  },
+
+  fetchMfaStatus: async () => {
+    try {
+      const mfaStatus = await enterpriseApi.getMfaStatus();
+      set({ mfaStatus });
+    } catch {
+      // Non-blocking status fetch
     }
   },
 

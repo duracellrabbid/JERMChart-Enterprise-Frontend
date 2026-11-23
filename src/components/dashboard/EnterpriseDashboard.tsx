@@ -17,6 +17,7 @@ import {
   ExternalLink,
   Loader2,
   Cpu,
+  ShieldCheck,
 } from 'lucide-react';
 import type { ChartSummaryItem, EnterpriseUser } from '../../types/enterprise';
 import { ThemeToggle } from '@client/components/common/ThemeToggle';
@@ -26,13 +27,19 @@ import { VaultLoadingOverlay } from '../common/VaultLoadingOverlay';
 import { AdminTeamModal } from './AdminTeamModal';
 import { ManageChartAccessModal } from './ManageChartAccessModal';
 import { AdminLlmConfigModal } from './AdminLlmConfigModal';
+import { AccountSecurityModal } from './AccountSecurityModal';
 
 interface DashboardHeaderProps {
   currentUser: EnterpriseUser | null;
+  onOpenSecurity: () => void;
   onLogout: () => void;
 }
 
-const DashboardHeader: React.FC<DashboardHeaderProps> = ({ currentUser, onLogout }) => {
+const DashboardHeader: React.FC<DashboardHeaderProps> = ({
+  currentUser,
+  onOpenSecurity,
+  onLogout,
+}) => {
   return (
     <header className="h-14 bg-surface-panel border-b border-border-subtle px-6 flex items-center justify-between flex-shrink-0 z-10">
       <div className="flex items-center gap-3">
@@ -62,6 +69,15 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({ currentUser, onLogout
         </div>
 
         <ThemeToggle />
+
+        <button
+          type="button"
+          onClick={onOpenSecurity}
+          className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-text-muted hover:text-text-primary hover:bg-surface-hover rounded-sm border border-border-subtle transition cursor-pointer"
+        >
+          <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+          <span>Security</span>
+        </button>
 
         <button
           onClick={onLogout}
@@ -438,6 +454,7 @@ const ChartTableRow: React.FC<ChartTableRowProps> = ({
 
 export const EnterpriseDashboard: React.FC = () => {
   const currentUser = useEnterpriseStore((state) => state.currentUser);
+  const mfaStatus = useEnterpriseStore((state) => state.mfaStatus);
   const charts = useEnterpriseStore((state) => state.charts);
   const users = useEnterpriseStore((state) => state.users);
   const error = useEnterpriseStore((state) => state.error);
@@ -445,6 +462,7 @@ export const EnterpriseDashboard: React.FC = () => {
 
   const fetchCharts = useEnterpriseStore((state) => state.fetchCharts);
   const fetchUsers = useEnterpriseStore((state) => state.fetchUsers);
+  const fetchMfaStatus = useEnterpriseStore((state) => state.fetchMfaStatus);
   const createChart = useEnterpriseStore((state) => state.createChart);
   const deleteChart = useEnterpriseStore((state) => state.deleteChart);
   const openChart = useEnterpriseStore((state) => state.openChart);
@@ -452,6 +470,8 @@ export const EnterpriseDashboard: React.FC = () => {
 
   const [isTeamModalOpen, setIsTeamModalOpen] = useState(false);
   const [isLlmConfigModalOpen, setIsLlmConfigModalOpen] = useState(false);
+  const [isSecurityModalOpen, setIsSecurityModalOpen] = useState(false);
+  const [isBackupBannerDismissed, setIsBackupBannerDismissed] = useState(false);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [accessChart, setAccessChart] = useState<ChartSummaryItem | null>(null);
   const [deleteTargetChart, setDeleteTargetChart] = useState<ChartSummaryItem | null>(null);
@@ -484,13 +504,46 @@ export const EnterpriseDashboard: React.FC = () => {
       }
     };
     void loadDashboardData();
-  }, [fetchCharts, fetchUsers, isAdmin]);
+    void fetchMfaStatus();
+  }, [fetchCharts, fetchUsers, fetchMfaStatus, isAdmin]);
 
   return (
     <div className="h-screen w-screen flex flex-col bg-surface-bg text-text-primary font-sans overflow-hidden">
-      <DashboardHeader currentUser={currentUser} onLogout={logout} />
+      <DashboardHeader
+        currentUser={currentUser}
+        onOpenSecurity={() => setIsSecurityModalOpen(true)}
+        onLogout={logout}
+      />
 
       <main className="flex-1 overflow-y-auto p-6 md:p-8 max-w-7xl mx-auto w-full">
+        {mfaStatus?.authenticated_via_backup_code && !isBackupBannerDismissed && (
+          <div className="flex flex-wrap items-center justify-between gap-3 text-xs bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800/60 text-amber-900 dark:text-amber-200 p-3 rounded-sm mb-6">
+            <div className="flex items-center gap-2">
+              <Shield className="w-4 h-4 text-amber-700 dark:text-amber-400 flex-shrink-0" />
+              <span className="font-tabular">
+                You signed in with an emergency backup code ({mfaStatus.backup_codes_remaining} of{' '}
+                {mfaStatus.backup_codes_total} remaining). Set up a new authenticator device to restore full protection.
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setIsSecurityModalOpen(true)}
+                className="px-2.5 py-1 text-xs font-semibold rounded-sm bg-accent-primary hover:bg-accent-primary-hover text-accent-primary-fg transition cursor-pointer"
+              >
+                Set Up New Device
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsBackupBannerDismissed(true)}
+                aria-label="Dismiss backup code alert"
+                className="text-amber-700 hover:text-amber-900 dark:text-amber-400 dark:hover:text-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        )}
         {error && (
           <div className="flex items-center justify-between gap-3 text-xs bg-rose-50 dark:bg-rose-950/50 border border-rose-300 dark:border-rose-800 text-rose-800 dark:text-rose-300 p-3 rounded-sm mb-6">
             <div className="flex items-center gap-2">
@@ -567,6 +620,12 @@ export const EnterpriseDashboard: React.FC = () => {
       <AdminLlmConfigModal
         isOpen={isLlmConfigModalOpen}
         onClose={() => setIsLlmConfigModalOpen(false)}
+      />
+
+      {/* Account Security Modal */}
+      <AccountSecurityModal
+        isOpen={isSecurityModalOpen}
+        onClose={() => setIsSecurityModalOpen(false)}
       />
 
       {/* Manage Chart Access Modal */}

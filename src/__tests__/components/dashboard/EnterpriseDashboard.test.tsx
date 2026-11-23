@@ -832,5 +832,44 @@ describe('EnterpriseDashboard & Modals (TDD)', () => {
       );
       expect(screen.getByText('Manage Chart Access')).toBeInTheDocument();
     });
+
+    it('displays backup-code login banner, opens AccountSecurityModal, and dismisses banner', async () => {
+      vi.mocked(enterpriseApi.getMfaStatus).mockResolvedValue({
+        mfa_enrolled: true,
+        backup_codes_remaining: 2,
+        backup_codes_total: 3,
+        authenticated_via_backup_code: true,
+        has_pending_rotation: false,
+      });
+      useEnterpriseStore.setState({
+        mfaStatus: {
+          mfa_enrolled: true,
+          backup_codes_remaining: 2,
+          backup_codes_total: 3,
+          authenticated_via_backup_code: true,
+          has_pending_rotation: false,
+        },
+      });
+
+      render(<EnterpriseDashboard />);
+
+      await waitFor(() => {
+        expect(screen.getByText(/You signed in with an emergency backup code \(2 of 3 remaining\)/i)).toBeInTheDocument();
+      });
+
+      // Open AccountSecurityModal via header Security button
+      fireEvent.click(screen.getByRole('button', { name: /Security/i }));
+      expect(screen.getByText(/Account Security & Authenticator/i)).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: /Close security modal/i }));
+
+      // Open via banner CTA
+      fireEvent.click(screen.getByRole('button', { name: /Set Up New Device/i }));
+      expect(screen.getByText(/Account Security & Authenticator/i)).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: /Close security modal/i }));
+
+      // Dismiss banner
+      fireEvent.click(screen.getByRole('button', { name: /Dismiss backup code alert/i }));
+      expect(screen.queryByText(/You signed in with an emergency backup code/i)).not.toBeInTheDocument();
+    });
   });
 });

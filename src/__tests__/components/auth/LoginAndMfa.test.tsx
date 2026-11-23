@@ -521,5 +521,89 @@ describe('Auth UI Components (TDD)', () => {
       expect(useEnterpriseStore.getState().sessionState).toBe('unauthenticated');
       expect(onSignOut).toHaveBeenCalledTimes(1);
     });
+
+    it('Mode C: Submits MFA recovery request, displays pending escalated/standard status, and handles errors', async () => {
+      vi.mocked(enterpriseApi.getMfaRecoveryStatus).mockResolvedValueOnce({ pending_request: null });
+      vi.mocked(enterpriseApi.requestMfaRecovery)
+        .mockRejectedValueOnce({ detail: 'RATE_LIMITED' })
+        .mockResolvedValueOnce({
+          request_id: 'req_1',
+          status: 'pending',
+          escalated_to_super_admin: false,
+          reason: 'Lost phone',
+          requested_at: '2026-11-23T12:00:00Z',
+          expires_at: '2026-11-26T12:00:00Z',
+        });
+
+      render(<MfaChallengePage mfaEnrolled={true} />);
+      fireEvent.click(screen.getByRole('button', { name: /Lost both your authenticator and backup codes\?/i }));
+
+      await waitFor(() => {
+        expect(screen.getByLabelText(/Note for Administrator/i)).toBeInTheDocument();
+      });
+
+      fireEvent.change(screen.getByLabelText(/Note for Administrator/i), {
+        target: { value: 'Lost phone' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: /Request MFA Recovery/i }));
+      await waitFor(() => expect(screen.getByText('RATE_LIMITED')).toBeInTheDocument());
+
+      fireEvent.click(screen.getByRole('button', { name: /Request MFA Recovery/i }));
+      await waitFor(() => {
+        expect(screen.getByText(/Your organization’s administrators have been notified/i)).toBeInTheDocument();
+      });
+
+      fireEvent.click(screen.getByRole('button', { name: /Back to verification/i }));
+      expect(screen.getByLabelText(/Authenticator Code/i)).toBeInTheDocument();
+    });
+
+    it('Mode C: Displays escalated Platform Support guidance when sole admin has pending request', async () => {
+      vi.mocked(enterpriseApi.getMfaRecoveryStatus).mockResolvedValueOnce({
+        pending_request: {
+          request_id: 'req_2',
+          status: 'pending',
+          escalated_to_super_admin: true,
+          reason: null,
+          requested_at: '2026-11-23T12:00:00Z',
+          expires_at: '2026-11-26T12:00:00Z',
+        },
+      });
+
+      render(<MfaChallengePage mfaEnrolled={true} />);
+      fireEvent.click(screen.getByRole('button', { name: /Lost both your authenticator and backup codes\?/i }));
+
+      await waitFor(() => {
+        expect(screen.getByText(/Please contact Platform Support to verify your corporate identity/i)).toBeInTheDocument();
+      });
+    });
+
+    it('Mode C: Handles status fetch rejection, empty error fallback, and unmount cleanly', async () => {
+      vi.mocked(enterpriseApi.getMfaRecoveryStatus).mockRejectedValueOnce(new Error('Status fail'));
+      vi.mocked(enterpriseApi.requestMfaRecovery).mockRejectedValueOnce({});
+
+      const { unmount: unmountFirst } = render(<MfaChallengePage mfaEnrolled={true} />);
+      fireEvent.click(screen.getByRole('button', { name: /Lost both your authenticator and backup codes\?/i }));
+
+      await waitFor(() => {
+        expect(screen.getByRole('button', { name: /Request MFA Recovery/i })).toBeInTheDocument();
+      });
+      fireEvent.click(screen.getByRole('button', { name: /Request MFA Recovery/i }));
+      await waitFor(() => {
+        expect(screen.getByText('Failed to submit recovery request')).toBeInTheDocument();
+      });
+      unmountFirst();
+
+      // Unmount before status resolves
+      let resolveStatus: (val: any) => void;
+      vi.mocked(enterpriseApi.getMfaRecoveryStatus).mockReturnValueOnce(
+        new Promise((r) => {
+          resolveStatus = r;
+        })
+      );
+      const { unmount } = render(<MfaChallengePage mfaEnrolled={true} />);
+      fireEvent.click(screen.getByRole('button', { name: /Lost both your authenticator and backup codes\?/i }));
+      unmount();
+      resolveStatus!({ pending_request: null });
+    });
   });
 });
