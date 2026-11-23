@@ -445,5 +445,112 @@ describe('SuperAdminDashboard and SuperAdminApp', () => {
         expect(screen.getByText(/JERMChart Platform Administration/i)).toBeInTheDocument();
       });
     });
+
+    it('opens SuperAdminSecurityModal from header Security button', () => {
+      useSuperAdminStore.setState({
+        authStage: 'authenticated',
+        adminProfile: { id: 'admin-1', email: 'admin@jermchart.local', role: 'super_admin', is_active: true },
+      });
+      render(<SuperAdminDashboard />);
+      fireEvent.click(screen.getByRole('button', { name: /Security/i }));
+      expect(screen.getByText(/Super Admin Authenticator Setup/i)).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: /Close super admin security modal/i }));
+      expect(screen.queryByText(/Super Admin Authenticator Setup/i)).not.toBeInTheDocument();
+    });
+
+    it('inspects Tenant Admins in EnterpriseRosterView and resets locked-out admin MFA with validation', async () => {
+      useSuperAdminStore.setState({
+        authStage: 'authenticated',
+        adminProfile: { id: 'admin-1', email: 'admin@jermchart.local', role: 'super_admin', is_active: true },
+        enterprises: [
+          {
+            id: 'ent-active-1',
+            name: 'Alpha Trust Corp',
+            domain: 'alphatrust.com',
+            status: 'ACTIVE',
+          },
+        ],
+      });
+
+      vi.mocked(superAdminApi.listEnterpriseAdmins)
+        .mockRejectedValueOnce({ detail: 'ROSTER_ERR' })
+        .mockResolvedValueOnce({} as any)
+        .mockResolvedValue({
+          users: [
+            {
+              id: 'adm-1',
+              email: 'admin0@alphatrust.com',
+              role: 'admin',
+              is_primary_admin: true,
+              status: 'active',
+              has_pending_mfa_recovery: true,
+            },
+          ],
+          admin_count: 1,
+          masked_users_count: 4,
+        });
+      vi.mocked(superAdminApi.resetTenantAdminMfa)
+        .mockRejectedValueOnce({ message: 'Msg err' })
+        .mockRejectedValueOnce({})
+        .mockRejectedValueOnce('plain')
+        .mockResolvedValueOnce({
+          success: true,
+          enterprise_id: 'ent-active-1',
+          user_id: 'adm-1',
+          message: 'Reset ok',
+        });
+
+      render(<SuperAdminDashboard />);
+
+      // First click hits load error
+      fireEvent.click(screen.getByRole('button', { name: /Tenant Admins/i }));
+      await waitFor(() => expect(screen.getByText('ROSTER_ERR')).toBeInTheDocument());
+      fireEvent.click(screen.getByRole('button', { name: /Close tenant admins panel/i }));
+
+      // Second click handles empty/undefined payload fallback
+      fireEvent.click(screen.getByRole('button', { name: /Tenant Admins/i }));
+      await waitFor(() => expect(screen.getByText(/0 admin\(s\) visible/i)).toBeInTheDocument());
+      fireEvent.click(screen.getByRole('button', { name: /Close tenant admins panel/i }));
+
+      // Re-open succeeds
+      fireEvent.click(screen.getByRole('button', { name: /Tenant Admins/i }));
+      await waitFor(() => expect(screen.getByText('admin0@alphatrust.com')).toBeInTheDocument());
+      expect(screen.getByText('Admin #0')).toBeInTheDocument();
+      expect(screen.getByText('Pending MFA Recovery')).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: /Reset Admin MFA/i }));
+
+      // Validation: missing TOTP
+      fireEvent.click(screen.getByRole('button', { name: /Confirm Admin MFA Reset/i }));
+      expect(screen.getByText(/Super Admin 6-digit TOTP code is required/i)).toBeInTheDocument();
+
+      // Validation: short reason
+      fireEvent.change(screen.getByLabelText(/Super Admin TOTP/i), { target: { value: '123456' } });
+      fireEvent.change(screen.getByLabelText(/Audit Reason/i), { target: { value: 'short' } });
+      fireEvent.click(screen.getByRole('button', { name: /Confirm Admin MFA Reset/i }));
+      expect(screen.getByText(/Audit reason must be at least 10 characters/i)).toBeInTheDocument();
+
+      // API error message & fallback, then retry
+      fireEvent.change(screen.getByLabelText(/Audit Reason/i), { target: { value: 'Verified sole admin via phone' } });
+      fireEvent.click(screen.getByRole('button', { name: /Confirm Admin MFA Reset/i }));
+      await waitFor(() => expect(screen.getByText('Msg err')).toBeInTheDocument());
+
+      fireEvent.click(screen.getByRole('button', { name: /Confirm Admin MFA Reset/i }));
+      await waitFor(() => expect(screen.getByText('Failed to reset tenant admin MFA')).toBeInTheDocument());
+
+      fireEvent.click(screen.getByRole('button', { name: /Confirm Admin MFA Reset/i }));
+      await waitFor(() => expect(screen.getByText('Failed to reset tenant admin MFA')).toBeInTheDocument());
+
+      // Success
+      fireEvent.click(screen.getByRole('button', { name: /Confirm Admin MFA Reset/i }));
+      await waitFor(() => {
+        expect(screen.getByText(/MFA reset completed for admin0@alphatrust.com/i)).toBeInTheDocument();
+      });
+
+      // Cancel button path
+      fireEvent.click(screen.getByRole('button', { name: /Reset Admin MFA/i }));
+      fireEvent.click(screen.getByRole('button', { name: /^Cancel$/i }));
+      expect(screen.queryByRole('button', { name: /Confirm Admin MFA Reset/i })).not.toBeInTheDocument();
+    });
   });
 });

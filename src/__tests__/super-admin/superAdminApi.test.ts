@@ -372,4 +372,25 @@ describe('superAdminApi client service', () => {
 
     await expect(superAdminApi.logoutSuperAdmin()).resolves.toBeUndefined();
   });
+
+  it('calls Super Admin TOTP rotation, listEnterpriseAdmins, and resetTenantAdminMfa endpoints', async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ users: [], admin_count: 0, masked_users_count: 0, success: true }),
+    });
+
+    await superAdminApi.startSuperAdminTotpRotation('123456');
+    await superAdminApi.confirmSuperAdminTotpRotation('654321');
+    await superAdminApi.listEnterpriseAdmins('ent-1');
+    await superAdminApi.resetTenantAdminMfa('ent-1', 'u-1', '123456', 'Verified phone call');
+
+    expect(global.fetch).toHaveBeenCalledWith('/api/v1/super-admin/auth/totp/rotate/start', expect.any(Object));
+    expect(global.fetch).toHaveBeenCalledWith('/api/v1/super-admin/auth/totp/rotate/confirm', expect.any(Object));
+    expect(global.fetch).toHaveBeenCalledWith('/api/v1/users?enterprise_id=ent-1', expect.any(Object));
+    expect(global.fetch).toHaveBeenCalledWith(
+      '/api/v1/super-admin/enterprises/ent-1/admins/u-1/mfa-reset',
+      expect.any(Object)
+    );
+  });
 });

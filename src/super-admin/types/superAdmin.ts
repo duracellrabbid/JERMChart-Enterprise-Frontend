@@ -98,3 +98,19 @@ export interface OnboardEnterprisePayload {
   main_admin_email: string;
   dev_mock_dns_record?: string;
 }
+
+export interface SuperAdminTotpRotateStartResponse {
+  provisioning_uri: string;
+  secret: string;
+  qr_code_svg: string;
+  expires_at: string;
+}
+
+export interface EnterpriseAdminRosterItem {
+  id: string;
+  email: string;
+  role: 'admin';
+  is_primary_admin: boolean;
+  status: string;
+  has_pending_mfa_recovery?: boolean;
+}

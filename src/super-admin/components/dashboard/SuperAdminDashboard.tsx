@@ -7,6 +7,7 @@ import { AuditLedgerView } from './AuditLedgerView';
 import { OnboardEnterpriseModal } from './OnboardEnterpriseModal';
 import { DnsPreflightGateModal } from './DnsPreflightGateModal';
 import { DnsChallengeGeneratorModal } from './DnsChallengeGeneratorModal';
+import { SuperAdminSecurityModal } from './SuperAdminSecurityModal';
 import type { OnboardEnterprisePayload } from '../../types/superAdmin';
 
 export const SuperAdminDashboard: React.FC = () => {
@@ -14,6 +15,7 @@ export const SuperAdminDashboard: React.FC = () => {
   const [isPreflightOpen, setIsPreflightOpen] = useState(false);
   const [isChallengeOpen, setIsChallengeOpen] = useState(false);
   const [isOnboardOpen, setIsOnboardOpen] = useState(false);
+  const [isSecurityOpen, setIsSecurityOpen] = useState(false);
   const [prefilledDomain, setPrefilledDomain] = useState('');
 
   const adminProfile = useSuperAdminStore((s) => s.adminProfile);
@@ -72,6 +74,15 @@ export const SuperAdminDashboard: React.FC = () => {
             </div>
 
             <ThemeToggle />
+
+            <button
+              type="button"
+              onClick={() => setIsSecurityOpen(true)}
+              className="flex cursor-pointer items-center gap-1.5 rounded-sm border border-border-subtle bg-surface-card px-3 py-1 text-xs text-text-muted transition hover:bg-surface-hover hover:text-text-primary"
+            >
+              <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+              Security
+            </button>
 
             <button
               type="button"
@@ -179,6 +190,12 @@ export const SuperAdminDashboard: React.FC = () => {
           setPrefilledDomain('');
         }}
         onSubmit={handleOnboardSubmit}
+      />
+
+      {/* Super Admin Security Modal */}
+      <SuperAdminSecurityModal
+        isOpen={isSecurityOpen}
+        onClose={() => setIsSecurityOpen(false)}
       />
     </div>
   );

@@ -13,6 +13,8 @@ import type {
   SuperAdminLoginResponse,
   SuperAdminProfile,
   SuperAdminSessionResponse,
+  SuperAdminTotpRotateStartResponse,
+  EnterpriseAdminRosterItem,
 } from '../types/superAdmin';
 
 export class SuperAdminApiError extends Error {
@@ -168,4 +170,47 @@ export async function listAuditLogs(): Promise<AuditLogSummary[]> {
     return res;
   }
   return res.logs || [];
+}
+
+// --- Super Admin Security & Tenant Admin MFA Recovery ---
+
+export async function startSuperAdminTotpRotation(
+  currentCode: string
+): Promise<SuperAdminTotpRotateStartResponse> {
+  return superAdminFetch<SuperAdminTotpRotateStartResponse>('/api/v1/super-admin/auth/totp/rotate/start', {
+    method: 'POST',
+    body: JSON.stringify({ current_code: currentCode }),
+  });
+}
+
+export async function confirmSuperAdminTotpRotation(
+  newCode: string
+): Promise<{ success: boolean; message: string }> {
+  return superAdminFetch<{ success: boolean; message: string }>('/api/v1/super-admin/auth/totp/rotate/confirm', {
+    method: 'POST',
+    body: JSON.stringify({ new_code: newCode }),
+  });
+}
+
+export async function listEnterpriseAdmins(
+  enterpriseId: string
+): Promise<{ users: EnterpriseAdminRosterItem[]; admin_count: number; masked_users_count: number }> {
+  return superAdminFetch<{ users: EnterpriseAdminRosterItem[]; admin_count: number; masked_users_count: number }>(
+    `/api/v1/users?enterprise_id=${encodeURIComponent(enterpriseId)}`
+  );
+}
+
+export async function resetTenantAdminMfa(
+  enterpriseId: string,
+  userId: string,
+  totpCode: string,
+  reason: string
+): Promise<{ success: boolean; enterprise_id: string; user_id: string; message: string }> {
+  return superAdminFetch<{ success: boolean; enterprise_id: string; user_id: string; message: string }>(
+    `/api/v1/super-admin/enterprises/${encodeURIComponent(enterpriseId)}/admins/${encodeURIComponent(userId)}/mfa-reset`,
+    {
+      method: 'POST',
+      body: JSON.stringify({ totp_code: totpCode, reason }),
+    }
+  );
 }

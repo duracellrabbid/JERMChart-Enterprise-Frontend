@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { Plus, ShieldAlert, CheckCircle2, Clock, RefreshCw } from 'lucide-react';
+import { Plus, ShieldAlert, CheckCircle2, Clock, RefreshCw, Users } from 'lucide-react';
 import type { EnterpriseSummaryItem } from '../../types/superAdmin';
+import { EnterpriseAdminMfaPanel } from './EnterpriseAdminMfaPanel';
 
 export interface EnterpriseRosterViewProps {
   enterprises: EnterpriseSummaryItem[];
@@ -33,6 +34,7 @@ export const EnterpriseRosterView: React.FC<EnterpriseRosterViewProps> = ({
   const [cancellingEnterpriseId, setCancellingEnterpriseId] = useState<string | null>(null);
   const [cancelTotp, setCancelTotp] = useState('');
   const [cancelReason, setCancelReason] = useState('Super Admin requested cancellation');
+  const [inspectingEnterprise, setInspectingEnterprise] = useState<EnterpriseSummaryItem | null>(null);
 
   const handleConfirmCancel = async () => {
     await onCancelMutation(String(cancellingEnterpriseId), cancelReason, cancelTotp);
@@ -156,7 +158,17 @@ export const EnterpriseRosterView: React.FC<EnterpriseRosterViewProps> = ({
                   <td className="px-4 py-3 text-text-muted font-tabular">
                     {ent.created_at ? new Date(ent.created_at).toLocaleDateString() : '—'}
                   </td>
-                  <td className="px-4 py-3 text-right">
+                  <td className="px-4 py-3 text-right space-x-3">
+                    {normalizedStatus === 'ACTIVE' && (
+                      <button
+                        type="button"
+                        onClick={() => setInspectingEnterprise(ent)}
+                        className="inline-flex cursor-pointer items-center gap-1 text-xs text-accent-link hover:underline"
+                      >
+                        <Users className="h-3.5 w-3.5" />
+                        Tenant Admins
+                      </button>
+                    )}
                     {canCancel && (
                       <button
                         type="button"
@@ -174,6 +186,11 @@ export const EnterpriseRosterView: React.FC<EnterpriseRosterViewProps> = ({
           </tbody>
         </table>
       </div>
+
+      <EnterpriseAdminMfaPanel
+        enterprise={inspectingEnterprise}
+        onClose={() => setInspectingEnterprise(null)}
+      />
     </div>
   );
 };
