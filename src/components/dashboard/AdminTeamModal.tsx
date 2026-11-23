@@ -4,12 +4,18 @@
  * Strictly adheres to Rule 4 (cognitive complexity < 15) and Rule 5 (ReDoS-free).
  */
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { X, Users, UserPlus, AlertCircle, ShieldAlert } from 'lucide-react';
-import type { EnterpriseUser } from '../../types/enterprise';
+import type { AdminMfaRecoveryQueueItem, EnterpriseUser } from '../../types/enterprise';
+import * as enterpriseApi from '../../services/enterpriseApi';
 import { useEnterpriseStore } from '../../store/useEnterpriseStore';
 import { validateCorporateEmail } from '../../utils/domainValidation';
 import { useAccessibleModal } from '../common/useAccessibleModal';
+import {
+  AdminMfaRecoveryQueue,
+  AdminMfaResetConfirmPanel,
+  type ResetMfaTarget,
+} from './AdminMfaRecoverySection';
 
 export interface AdminTeamModalProps {
   isOpen: boolean;
@@ -142,8 +148,10 @@ const InviteUserForm: React.FC<InviteUserFormProps> = ({
 
 interface UserRosterRowProps {
   user: EnterpriseUser;
+  currentUserId: string;
   isAdminCapReached: boolean;
   onUpdateUser: (userId: string, data: { status?: 'active' | 'suspended'; role?: 'admin' | 'user' }) => void;
+  onRequestMfaReset: (target: ResetMfaTarget) => void;
 }
 
 function getStatusButtonClass(isPrimary: boolean, isSuspended: boolean): string {
@@ -158,11 +166,14 @@ function getStatusButtonClass(isPrimary: boolean, isSuspended: boolean): string 
 
 const UserRosterRow: React.FC<UserRosterRowProps> = ({
   user,
+  currentUserId,
   isAdminCapReached,
   onUpdateUser,
+  onRequestMfaReset,
 }) => {
   const isPrimary = user.is_primary_admin;
   const isSuspended = user.status === 'suspended';
+  const isSelf = user.id === currentUserId;
 
   const roleBadge = () => {
     if (isPrimary) {
@@ -229,6 +240,16 @@ const UserRosterRow: React.FC<UserRosterRowProps> = ({
           </button>
         )}
 
+        {!isSelf && !isSuspended && (
+          <button
+            type="button"
+            onClick={() => onRequestMfaReset({ userId: user.id, email: user.email })}
+            className="text-xs px-2.5 py-1 rounded-sm border border-border-subtle text-text-muted hover:text-text-primary hover:bg-surface-hover transition cursor-pointer"
+          >
+            Reset MFA
+          </button>
+        )}
+
         <button
           type="button"
           onClick={handleToggleStatus}
@@ -252,6 +273,27 @@ export const AdminTeamModal: React.FC<AdminTeamModalProps> = ({ isOpen, onClose 
   const users = useEnterpriseStore((state) => state.users);
   const inviteUser = useEnterpriseStore((state) => state.inviteUser);
   const updateUser = useEnterpriseStore((state) => state.updateUser);
+
+  const [recoveryRequests, setRecoveryRequests] = useState<AdminMfaRecoveryQueueItem[]>([]);
+  const [resetTarget, setResetTarget] = useState<ResetMfaTarget | null>(null);
+  const [mfaNotice, setMfaNotice] = useState<string | null>(null);
+
+  const loadRecoveryRequests = useCallback(async () => {
+    try {
+      const items = await enterpriseApi.listMfaRecoveryRequests();
+      setRecoveryRequests(Array.isArray(items) ? items : []);
+    } catch {
+      setRecoveryRequests([]);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (isOpen && currentUser?.role === 'admin') {
+      setResetTarget(null);
+      setMfaNotice(null);
+      void loadRecoveryRequests();
+    }
+  }, [isOpen, currentUser?.role, loadRecoveryRequests]);
 
   if (!isOpen || currentUser?.role !== 'admin') {
     return null;
@@ -306,6 +348,35 @@ export const AdminTeamModal: React.FC<AdminTeamModalProps> = ({ isOpen, onClose 
 
         {/* Modal Content */}
         <div className="p-6 overflow-y-auto flex-1">
+          {mfaNotice && (
+            <div className="mb-4 rounded-sm border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 p-2.5 text-xs text-emerald-800 dark:text-emerald-300">
+              {mfaNotice}
+            </div>
+          )}
+
+          <AdminMfaRecoveryQueue
+            requests={recoveryRequests}
+            onApproveClick={(req) => {
+              setMfaNotice(null);
+              setResetTarget({ userId: req.user_id, email: req.user_email });
+            }}
+            onDenyClick={async (requestId) => {
+              await enterpriseApi.denyMfaRecoveryRequest(requestId);
+              await loadRecoveryRequests();
+              setMfaNotice('Recovery request denied.');
+            }}
+          />
+
+          <AdminMfaResetConfirmPanel
+            target={resetTarget}
+            onCancel={() => setResetTarget(null)}
+            onSuccess={(email) => {
+              setResetTarget(null);
+              setMfaNotice(`MFA credentials reset for ${email}.`);
+              void loadRecoveryRequests();
+            }}
+          />
+
           {/* Invite Form */}
           <InviteUserForm
             corporateDomain={corporateDomain}
@@ -331,8 +402,13 @@ export const AdminTeamModal: React.FC<AdminTeamModalProps> = ({ isOpen, onClose 
                   <UserRosterRow
                     key={u.id}
                     user={u}
+                    currentUserId={currentUser.id}
                     isAdminCapReached={isAdminCapReached}
                     onUpdateUser={(userId, data) => updateUser(userId, data)}
+                    onRequestMfaReset={(target) => {
+                      setMfaNotice(null);
+                      setResetTarget(target);
+                    }}
                   />
                 ))}
               </tbody>

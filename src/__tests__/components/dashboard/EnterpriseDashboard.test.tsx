@@ -871,5 +871,88 @@ describe('EnterpriseDashboard & Modals (TDD)', () => {
       fireEvent.click(screen.getByRole('button', { name: /Dismiss backup code alert/i }));
       expect(screen.queryByText(/You signed in with an emergency backup code/i)).not.toBeInTheDocument();
     });
+
+    it('AdminTeamModal displays MFA recovery queue, approves with step-up TOTP, denies requests, and supports direct Reset MFA', async () => {
+      useEnterpriseStore.setState({
+        currentUser: mockAdminUser,
+        users: [mockAdminUser, mockRegularUser],
+      });
+      vi.mocked(enterpriseApi.listMfaRecoveryRequests).mockResolvedValue([
+        {
+          id: 'rec_1',
+          user_id: mockRegularUser.id,
+          user_email: mockRegularUser.email,
+          user_role: 'user',
+          escalated_to_super_admin: false,
+          reason: 'Lost phone',
+          requested_at: '2026-11-23T12:00:00Z',
+          expires_at: '2026-11-26T12:00:00Z',
+        },
+      ]);
+      vi.mocked(enterpriseApi.adminResetUserMfa)
+        .mockRejectedValueOnce({ detail: 'INVALID_ADMIN_TOTP' })
+        .mockRejectedValueOnce({})
+        .mockResolvedValueOnce({ success: true, user_id: mockRegularUser.id, message: 'Reset ok' });
+      vi.mocked(enterpriseApi.denyMfaRecoveryRequest).mockResolvedValueOnce({
+        success: true,
+        request_id: 'rec_1',
+        status: 'denied',
+      });
+
+      render(<AdminTeamModal isOpen={true} onClose={() => {}} />);
+
+      await waitFor(() => {
+        expect(screen.getByText(/Pending MFA Recovery Requests \(1\)/i)).toBeInTheDocument();
+      });
+      expect(screen.getByText(/Note: Lost phone/i)).toBeInTheDocument();
+
+      // Approve -> opens step-up confirmation
+      fireEvent.click(screen.getByRole('button', { name: /Approve & Reset MFA/i }));
+      expect(screen.getByText(/Confirm MFA Reset for officer@acme.com/i)).toBeInTheDocument();
+
+      // Validation error for short TOTP
+      fireEvent.click(screen.getByRole('button', { name: /Confirm MFA Reset/i }));
+      expect(screen.getByText(/Your 6-digit authenticator code is required/i)).toBeInTheDocument();
+
+      // API error detail + fallback
+      fireEvent.change(screen.getByLabelText(/Your 6-Digit TOTP/i), { target: { value: '123456' } });
+      fireEvent.change(screen.getByLabelText(/Verification Note/i), { target: { value: 'Video verified' } });
+      fireEvent.click(screen.getByRole('button', { name: /Confirm MFA Reset/i }));
+      await waitFor(() => expect(screen.getByText('INVALID_ADMIN_TOTP')).toBeInTheDocument());
+
+      fireEvent.click(screen.getByRole('button', { name: /Confirm MFA Reset/i }));
+      await waitFor(() => expect(screen.getByText('Failed to reset user MFA')).toBeInTheDocument());
+
+      // Cancel, then reopen via direct roster "Reset MFA" button (self has no Reset MFA button)
+      fireEvent.click(screen.getByRole('button', { name: /Cancel MFA reset/i }));
+      const resetBtns = screen.getAllByRole('button', { name: /^Reset MFA$/i });
+      expect(resetBtns).toHaveLength(1);
+      fireEvent.click(resetBtns[0]);
+
+      fireEvent.change(screen.getByLabelText(/Your 6-Digit TOTP/i), { target: { value: '654321' } });
+      fireEvent.click(screen.getByRole('button', { name: /Confirm MFA Reset/i }));
+      await waitFor(() => {
+        expect(screen.getByText(/MFA credentials reset for officer@acme.com/i)).toBeInTheDocument();
+      });
+
+      // Deny flow
+      fireEvent.click(screen.getByRole('button', { name: /^Deny$/i }));
+      await waitFor(() => {
+        expect(screen.getByText('Recovery request denied.')).toBeInTheDocument();
+      });
+    });
+
+    it('AdminTeamModal handles listMfaRecoveryRequests failure gracefully', async () => {
+      useEnterpriseStore.setState({
+        currentUser: mockAdminUser,
+        users: [mockAdminUser],
+      });
+      vi.mocked(enterpriseApi.listMfaRecoveryRequests).mockRejectedValueOnce(new Error('load fail'));
+      render(<AdminTeamModal isOpen={true} onClose={() => {}} />);
+      await waitFor(() => {
+        expect(enterpriseApi.listMfaRecoveryRequests).toHaveBeenCalled();
+      });
+      expect(screen.queryByText(/Pending MFA Recovery Requests/i)).not.toBeInTheDocument();
+    });
   });
 });

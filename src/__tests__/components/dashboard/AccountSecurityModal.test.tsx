@@ -35,9 +35,13 @@ describe('AccountSecurityModal', () => {
     });
   });
 
-  it('renders nothing when closed', () => {
+  it('renders nothing when closed and handles null mfaStatus', () => {
     const { container } = render(<AccountSecurityModal isOpen={false} onClose={vi.fn()} />);
     expect(container.firstChild).toBeNull();
+
+    useEnterpriseStore.setState({ mfaStatus: null });
+    render(<AccountSecurityModal isOpen={true} onClose={vi.fn()} />);
+    expect(screen.getByText(/0 of 3 backup codes remaining/i)).toBeInTheDocument();
   });
 
   it('completes full 3-step TOTP device rotation and reveals new backup codes', async () => {
@@ -148,10 +152,15 @@ describe('AccountSecurityModal', () => {
     fireEvent.click(screen.getByRole('button', { name: /Regenerate 3 Backup Codes/i }));
     expect(screen.getByText(/Live 6-digit authenticator code is required/i)).toBeInTheDocument();
 
-    vi.mocked(enterpriseApi.regenerateBackupCodes).mockRejectedValueOnce('plain string error');
+    vi.mocked(enterpriseApi.regenerateBackupCodes)
+      .mockRejectedValueOnce('plain string error')
+      .mockRejectedValueOnce({});
     fireEvent.change(screen.getByLabelText(/Live 6-Digit Authenticator Code/i), {
       target: { value: '111222' },
     });
+    fireEvent.click(screen.getByRole('button', { name: /Regenerate 3 Backup Codes/i }));
+    await waitFor(() => expect(screen.getByText('Failed to regenerate backup codes')).toBeInTheDocument());
+
     fireEvent.click(screen.getByRole('button', { name: /Regenerate 3 Backup Codes/i }));
     await waitFor(() => expect(screen.getByText('Failed to regenerate backup codes')).toBeInTheDocument());
 
