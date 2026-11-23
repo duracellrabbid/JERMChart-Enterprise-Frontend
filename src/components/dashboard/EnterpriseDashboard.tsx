@@ -19,6 +19,7 @@ import {
   Cpu,
 } from 'lucide-react';
 import type { ChartSummaryItem, EnterpriseUser } from '../../types/enterprise';
+import { ThemeToggle } from '@client/components/common/ThemeToggle';
 import { useEnterpriseStore } from '../../store/useEnterpriseStore';
 import { useAccessibleModal } from '../common/useAccessibleModal';
 import { VaultLoadingOverlay } from '../common/VaultLoadingOverlay';
@@ -33,38 +34,40 @@ interface DashboardHeaderProps {
 
 const DashboardHeader: React.FC<DashboardHeaderProps> = ({ currentUser, onLogout }) => {
   return (
-    <header className="h-14 bg-[#0c1017] border-b border-[#1e2638] px-6 flex items-center justify-between flex-shrink-0 z-10">
+    <header className="h-14 bg-surface-panel border-b border-border-subtle px-6 flex items-center justify-between flex-shrink-0 z-10">
       <div className="flex items-center gap-3">
-        <div className="chancery-seal w-8 h-8 font-black text-amber-500 text-sm shadow">
+        <div className="chancery-seal w-8 h-8 font-black text-sm shadow">
           JC
         </div>
         <div>
-          <span className="font-chancery font-bold text-sm tracking-tight text-slate-100">JC Enterprise</span>
-          <span className="text-xs text-amber-400/90 font-medium ml-2 px-2 py-0.5 rounded-sm bg-amber-950/30 border border-amber-800/40">
+          <span className="font-chancery font-bold text-sm tracking-tight text-text-primary">JC Enterprise</span>
+          <span className="text-xs text-amber-800 dark:text-amber-400/90 font-medium ml-2 px-2 py-0.5 rounded-sm bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-800/40">
             {currentUser?.organization_name || 'Enterprise Portal'}
           </span>
         </div>
       </div>
 
-      <div className="flex items-center gap-4">
+      <div className="flex items-center gap-3">
         <div className="flex items-center gap-2">
-          <span className="text-xs text-slate-300 font-medium">{currentUser?.email}</span>
+          <span className="text-xs text-text-muted font-medium">{currentUser?.email}</span>
           <span
             className={`px-2 py-0.5 text-[11px] font-semibold rounded-sm ${
               currentUser?.role === 'admin'
-                ? 'bg-amber-950/60 text-amber-300 border border-amber-700/60'
-                : 'bg-[#101622] text-slate-300 border border-[#1e2638]'
+                ? 'bg-amber-50 text-amber-800 border border-amber-300 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-700/60'
+                : 'bg-surface-card text-text-muted border border-border-subtle'
             }`}
           >
             {currentUser?.role === 'admin' ? 'Admin' : 'User'}
           </span>
         </div>
 
+        <ThemeToggle />
+
         <button
           onClick={onLogout}
-          className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-300 hover:text-white hover:bg-[#151d2d] rounded-sm border border-[#1e2638] transition cursor-pointer"
+          className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-text-muted hover:text-text-primary hover:bg-surface-hover rounded-sm border border-border-subtle transition cursor-pointer"
         >
-          <LogOut className="w-3.5 h-3.5 text-slate-400" />
+          <LogOut className="w-3.5 h-3.5 text-text-muted" />
           <span>Sign Out</span>
         </button>
       </div>
@@ -90,8 +93,8 @@ const DashboardActionBar: React.FC<DashboardActionBarProps> = ({
   return (
     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
       <div>
-        <h1 className="font-chancery text-xl font-bold text-slate-100">Structure Charts</h1>
-        <p className="text-xs text-slate-400 mt-0.5">
+        <h1 className="font-chancery text-xl font-bold text-text-primary">Structure Charts</h1>
+        <p className="text-xs text-text-muted mt-0.5">
           Corporate trust management and fiduciary governance charts
         </p>
       </div>
@@ -101,31 +104,31 @@ const DashboardActionBar: React.FC<DashboardActionBarProps> = ({
           <>
             <button
               onClick={onOpenLlmConfig}
-              className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-sm border border-[#1e2638] bg-[#0c1017] hover:bg-[#151d2d] text-slate-200 transition cursor-pointer hover:border-amber-500/50"
+              className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-sm border border-border-subtle bg-surface-panel hover:bg-surface-hover text-text-primary transition cursor-pointer hover:border-accent-primary/50"
             >
-              <Cpu className="w-4 h-4 text-amber-500" />
+              <Cpu className="w-4 h-4 text-accent-primary" />
               <span>AI & OCR Settings</span>
             </button>
 
             <button
               onClick={onOpenTeam}
-              className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-sm border border-[#1e2638] bg-[#0c1017] hover:bg-[#151d2d] text-slate-200 transition cursor-pointer hover:border-amber-500/50 font-tabular"
+              className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-sm border border-border-subtle bg-surface-panel hover:bg-surface-hover text-text-primary transition cursor-pointer hover:border-accent-primary/50 font-tabular"
             >
-              <Users className="w-4 h-4 text-amber-500" />
+              <Users className="w-4 h-4 text-accent-primary" />
               <span>Team & Admins ({adminCount}/3)</span>
             </button>
 
             <button
               onClick={onOpenCreate}
-              className="flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-sm bg-amber-600 hover:bg-amber-500 text-[#07090e] shadow-sm transition cursor-pointer border border-amber-500/80"
+              className="flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-sm bg-accent-primary hover:bg-accent-primary-hover text-accent-primary-fg shadow-sm transition cursor-pointer border border-accent-primary"
             >
               <Plus className="w-4 h-4" />
               <span>+ Create Chart</span>
             </button>
           </>
         ) : (
-          <span className="flex items-center gap-1.5 px-3 py-1.5 text-xs rounded-sm bg-[#0c1017] text-slate-300 border border-[#1e2638]">
-            <Shield className="w-3.5 h-3.5 text-amber-500" />
+          <span className="flex items-center gap-1.5 px-3 py-1.5 text-xs rounded-sm bg-surface-panel text-text-muted border border-border-subtle">
+            <Shield className="w-3.5 h-3.5 text-accent-primary" />
             <span>Assigned Charts View</span>
           </span>
         )}
@@ -176,21 +179,21 @@ const CreateChartModal: React.FC<CreateChartModalProps> = ({ isOpen, onClose, on
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xs p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4">
       <div
         ref={modalRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="create-chart-modal-title"
-        className="bg-[#0c1017] border border-[#1e2638] rounded-sm shadow-2xl w-full max-w-md overflow-hidden"
+        className="bg-surface-panel border border-border-subtle rounded-sm shadow-2xl w-full max-w-md overflow-hidden"
       >
-        <div className="flex items-center justify-between px-6 py-4 border-b border-[#1e2638]">
-          <h2 id="create-chart-modal-title" className="font-chancery text-base font-semibold text-slate-100">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-border-subtle">
+          <h2 id="create-chart-modal-title" className="font-chancery text-base font-semibold text-text-primary">
             Create New Structure Chart
           </h2>
           <button
             onClick={onClose}
-            className="p-1 rounded text-slate-400 hover:text-white transition cursor-pointer"
+            className="p-1 rounded-sm text-text-muted hover:text-text-primary transition cursor-pointer"
             aria-label="Close dialog"
           >
             <X className="w-5 h-5" />
@@ -199,14 +202,14 @@ const CreateChartModal: React.FC<CreateChartModalProps> = ({ isOpen, onClose, on
 
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
           {error && (
-            <div className="text-xs text-rose-400 bg-rose-950/40 border border-rose-800/50 p-2.5 rounded-sm">
+            <div className="text-xs text-rose-800 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-800/50 p-2.5 rounded-sm">
               {error}
             </div>
           )}
 
           <div>
-            <label htmlFor="create-chart-title" className="block text-xs font-medium text-slate-300 mb-1">
-              Chart Title <span className="text-amber-500">*</span>
+            <label htmlFor="create-chart-title" className="block text-xs font-medium text-text-muted mb-1">
+              Chart Title <span className="text-accent-primary">*</span>
             </label>
             <input
               id="create-chart-title"
@@ -214,13 +217,13 @@ const CreateChartModal: React.FC<CreateChartModalProps> = ({ isOpen, onClose, on
               value={chartTitle}
               onChange={(e) => setChartTitle(e.target.value)}
               placeholder="e.g. Apex Dynasty Trust Structure"
-              className="w-full text-xs px-3 py-2 bg-[#07090e] border border-[#1e2638] rounded-sm text-slate-100 focus:outline-none focus:ring-1 focus:ring-amber-500 focus:border-amber-500"
+              className="w-full text-xs px-3 py-2 bg-surface-bg border border-border-strong rounded-sm text-text-primary placeholder:text-text-dim focus:outline-none focus:ring-1 focus:ring-accent-primary focus:border-accent-primary"
               required
             />
           </div>
 
           <div>
-            <label htmlFor="create-client-ref" className="block text-xs font-medium text-slate-300 mb-1">
+            <label htmlFor="create-client-ref" className="block text-xs font-medium text-text-muted mb-1">
               Client Reference (Optional)
             </label>
             <input
@@ -229,12 +232,12 @@ const CreateChartModal: React.FC<CreateChartModalProps> = ({ isOpen, onClose, on
               value={clientReference}
               onChange={(e) => setClientReference(e.target.value)}
               placeholder="e.g. REF-APX-2026"
-              className="w-full text-xs px-3 py-2 bg-[#07090e] border border-[#1e2638] rounded-sm text-slate-100 focus:outline-none focus:ring-1 focus:ring-amber-500 focus:border-amber-500"
+              className="w-full text-xs px-3 py-2 bg-surface-bg border border-border-strong rounded-sm text-text-primary placeholder:text-text-dim focus:outline-none focus:ring-1 focus:ring-accent-primary focus:border-accent-primary"
             />
           </div>
 
           <div>
-            <label htmlFor="create-effective-date" className="block text-xs font-medium text-slate-300 mb-1">
+            <label htmlFor="create-effective-date" className="block text-xs font-medium text-text-muted mb-1">
               Effective Date
             </label>
             <input
@@ -242,22 +245,22 @@ const CreateChartModal: React.FC<CreateChartModalProps> = ({ isOpen, onClose, on
               type="date"
               value={effectiveDate}
               onChange={(e) => setEffectiveDate(e.target.value)}
-              className="w-full text-xs px-3 py-2 bg-[#07090e] border border-[#1e2638] rounded-sm text-slate-100 focus:outline-none focus:ring-1 focus:ring-amber-500 focus:border-amber-500"
+              className="w-full text-xs px-3 py-2 bg-surface-bg border border-border-strong rounded-sm text-text-primary focus:outline-none focus:ring-1 focus:ring-accent-primary focus:border-accent-primary"
             />
           </div>
 
-          <div className="flex items-center justify-end gap-3 pt-3 border-t border-[#1e2638]">
+          <div className="flex items-center justify-end gap-3 pt-3 border-t border-border-subtle">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 text-xs font-medium text-slate-300 hover:text-white transition cursor-pointer"
+              className="px-4 py-2 text-xs font-medium text-text-muted hover:text-text-primary transition cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={isSubmitting}
-              className="px-4 py-2 text-xs font-semibold text-[#07090e] bg-amber-600 hover:bg-amber-500 rounded-sm disabled:opacity-50 transition cursor-pointer border border-amber-500/80"
+              className="px-4 py-2 text-xs font-semibold text-accent-primary-fg bg-accent-primary hover:bg-accent-primary-hover rounded-sm disabled:opacity-50 transition cursor-pointer border border-accent-primary"
             >
               {isSubmitting ? 'Creating...' : 'Create Chart'}
             </button>
@@ -297,26 +300,26 @@ const DeleteConfirmationModal: React.FC<DeleteConfirmationModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xs p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4">
       <div
         ref={modalRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="delete-chart-modal-title"
-        className="bg-[#0c1017] border border-rose-900/60 rounded-sm shadow-2xl w-full max-w-md p-6"
+        className="bg-surface-panel border border-rose-300 dark:border-rose-900/60 rounded-sm shadow-2xl w-full max-w-md p-6"
       >
-        <h3 id="delete-chart-modal-title" className="font-chancery text-base font-semibold text-rose-400 mb-2">
+        <h3 id="delete-chart-modal-title" className="font-chancery text-base font-semibold text-rose-700 dark:text-rose-400 mb-2">
           Delete Structure Chart
         </h3>
-        <p className="text-xs text-slate-300 mb-4 leading-relaxed">
-          Are you sure you want to delete <span className="font-semibold text-white">{chart.chartTitle}</span>?
+        <p className="text-xs text-text-muted mb-4 leading-relaxed">
+          Are you sure you want to delete <span className="font-semibold text-text-primary">{chart.chartTitle}</span>?
           This action cannot be undone and will permanently remove all entities, relationships, and history.
         </p>
         <div className="flex items-center justify-end gap-3">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 text-xs text-slate-300 hover:text-white transition cursor-pointer"
+            className="px-4 py-2 text-xs text-text-muted hover:text-text-primary transition cursor-pointer"
           >
             Cancel
           </button>
@@ -357,8 +360,8 @@ const ChartTableRow: React.FC<ChartTableRowProps> = ({
       <span
         className={`px-2 py-0.5 text-[11px] font-semibold rounded-sm ${
           isRw
-            ? 'bg-emerald-950/60 text-emerald-300 border border-emerald-700/50'
-            : 'bg-amber-950/60 text-amber-300 border border-amber-700/50'
+            ? 'bg-emerald-50 text-emerald-800 border border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-700/50'
+            : 'bg-amber-50 text-amber-800 border border-amber-300 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-700/50'
         }`}
       >
         {isRw ? 'Read/Write' : 'Read-Only'}
@@ -369,30 +372,30 @@ const ChartTableRow: React.FC<ChartTableRowProps> = ({
   return (
     <tr
       onClick={() => !isLoading && onOpenChart(chart)}
-      className={`border-b border-[#1e2638] transition cursor-pointer group ${
+      className={`border-b border-border-subtle transition cursor-pointer group ${
         isLoading
-          ? 'bg-amber-950/20 border-amber-500/40 pointer-events-none'
-          : 'hover:bg-[#101622]'
+          ? 'bg-amber-50/70 dark:bg-amber-950/20 border-accent-primary/40 pointer-events-none'
+          : 'hover:bg-surface-hover'
       }`}
     >
       <td className="px-5 py-4">
-        <div className="font-semibold text-sm text-slate-100 flex items-center gap-2 group-hover:text-amber-400 transition-colors">
-          <FileSpreadsheet className="w-4 h-4 text-amber-500 flex-shrink-0" />
+        <div className="font-semibold text-sm text-text-primary flex items-center gap-2 group-hover:text-accent-primary transition-colors">
+          <FileSpreadsheet className="w-4 h-4 text-accent-primary flex-shrink-0" />
           <span>{chart.chartTitle}</span>
         </div>
         {chart.clientReference && (
-          <div className="text-[11px] text-slate-400 mt-0.5 font-mono">{chart.clientReference}</div>
+          <div className="text-[11px] text-text-muted mt-0.5 font-mono">{chart.clientReference}</div>
         )}
       </td>
-      <td className="px-5 py-4 text-xs text-slate-300 font-tabular">{chart.effectiveDate}</td>
-      <td className="px-5 py-4 text-xs text-slate-300 font-tabular">{chart.entityCount} entities</td>
-      <td className="px-5 py-4 text-xs text-slate-400 font-mono">v{chart.version}</td>
+      <td className="px-5 py-4 text-xs text-text-muted font-tabular">{chart.effectiveDate}</td>
+      <td className="px-5 py-4 text-xs text-text-muted font-tabular">{chart.entityCount} entities</td>
+      <td className="px-5 py-4 text-xs text-text-dim font-mono">v{chart.version}</td>
       <td className="px-5 py-4">{permissionBadge(chart.permission)}</td>
       <td className="px-5 py-4 text-right space-x-2" onClick={(e) => e.stopPropagation()}>
         <button
           onClick={() => onOpenChart(chart)}
           disabled={isLoading}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#07090e] bg-amber-600 hover:bg-amber-500 disabled:opacity-80 rounded-sm transition cursor-pointer border border-amber-500/80"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-accent-primary-fg bg-accent-primary hover:bg-accent-primary-hover disabled:opacity-80 rounded-sm transition cursor-pointer border border-accent-primary"
         >
           {isLoading ? (
             <>
@@ -412,16 +415,16 @@ const ChartTableRow: React.FC<ChartTableRowProps> = ({
             <button
               onClick={() => onManageAccess(chart)}
               disabled={isLoading}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-300 hover:text-white bg-[#0c1017] hover:bg-[#151d2d] border border-[#1e2638] hover:border-amber-500/50 rounded-sm transition cursor-pointer"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-text-muted hover:text-text-primary bg-surface-panel hover:bg-surface-hover border border-border-subtle hover:border-accent-primary/50 rounded-sm transition cursor-pointer"
             >
-              <Lock className="w-3.5 h-3.5 text-amber-500" />
+              <Lock className="w-3.5 h-3.5 text-accent-primary" />
               <span>Access</span>
             </button>
 
             <button
               onClick={() => onDeleteChart(chart)}
               disabled={isLoading}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-rose-400 hover:text-rose-300 bg-rose-950/20 hover:bg-rose-950/40 border border-rose-900/50 rounded-sm transition cursor-pointer"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-rose-700 hover:text-rose-800 bg-rose-50 hover:bg-rose-100 border border-rose-300 dark:text-rose-400 dark:hover:text-rose-300 dark:bg-rose-950/20 dark:hover:bg-rose-950/40 dark:border-rose-900/50 rounded-sm transition cursor-pointer"
             >
               <Trash2 className="w-3.5 h-3.5" />
               <span>Delete</span>
@@ -484,19 +487,19 @@ export const EnterpriseDashboard: React.FC = () => {
   }, [fetchCharts, fetchUsers, isAdmin]);
 
   return (
-    <div className="h-screen w-screen flex flex-col bg-[#07090e] text-slate-100 font-sans overflow-hidden">
+    <div className="h-screen w-screen flex flex-col bg-surface-bg text-text-primary font-sans overflow-hidden">
       <DashboardHeader currentUser={currentUser} onLogout={logout} />
 
       <main className="flex-1 overflow-y-auto p-6 md:p-8 max-w-7xl mx-auto w-full">
         {error && (
-          <div className="flex items-center justify-between gap-3 text-xs bg-rose-950/50 border border-rose-800 text-rose-300 p-3 rounded-sm mb-6">
+          <div className="flex items-center justify-between gap-3 text-xs bg-rose-50 dark:bg-rose-950/50 border border-rose-300 dark:border-rose-800 text-rose-800 dark:text-rose-300 p-3 rounded-sm mb-6">
             <div className="flex items-center gap-2">
               <AlertCircle className="w-4 h-4 flex-shrink-0" />
               <span>{error}</span>
             </div>
             <button
               onClick={clearError}
-              className="text-rose-400 hover:text-white cursor-pointer"
+              className="text-rose-700 hover:text-rose-900 dark:text-rose-400 dark:hover:text-white cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -512,20 +515,20 @@ export const EnterpriseDashboard: React.FC = () => {
         />
 
         {charts.length === 0 ? (
-          <div className="text-center py-16 border border-dashed border-[#1e2638] rounded-sm bg-[#0c1017]/50">
-            <FileSpreadsheet className="w-12 h-12 text-slate-600 mx-auto mb-3" />
-            <h3 className="text-sm font-semibold text-slate-300 font-chancery">No structure charts found</h3>
-            <p className="text-xs text-slate-500 mt-1">
+          <div className="text-center py-16 border border-dashed border-border-subtle rounded-sm bg-surface-panel/50">
+            <FileSpreadsheet className="w-12 h-12 text-text-dim mx-auto mb-3" />
+            <h3 className="text-sm font-semibold text-text-primary font-chancery">No structure charts found</h3>
+            <p className="text-xs text-text-muted mt-1">
               {isAdmin
                 ? 'Create your first fiduciary structure chart using the button above.'
                 : 'No structure charts are currently assigned to your account.'}
             </p>
           </div>
         ) : (
-          <div className="border border-[#1e2638] rounded-sm overflow-hidden bg-[#0c1017] shadow-xl">
+          <div className="border border-border-subtle rounded-sm overflow-hidden bg-surface-panel shadow-xl">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="bg-[#0a0d14] border-b border-[#1e2638] text-slate-400 text-xs font-semibold uppercase tracking-wider">
+                <tr className="bg-surface-card border-b border-border-subtle text-text-muted text-xs font-semibold uppercase tracking-wider">
                   <th className="px-5 py-3">Structure Title</th>
                   <th className="px-5 py-3">Effective Date</th>
                   <th className="px-5 py-3">Entities</th>

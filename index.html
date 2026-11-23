@@ -4,8 +4,18 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>JERMChart Enterprise</title>
+    <script>
+      (function () {
+        try {
+          var t = localStorage.getItem('jermchart_theme');
+          document.documentElement.dataset.theme = t === 'dark' || t === 'light' ? t : 'dark';
+        } catch (_) {
+          document.documentElement.dataset.theme = 'dark';
+        }
+      })();
+    </script>
   </head>
-  <body class="bg-slate-50 text-slate-900 antialiased">
+  <body class="bg-surface-bg text-text-primary antialiased">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

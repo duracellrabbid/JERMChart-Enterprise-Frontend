@@ -64,14 +64,14 @@ export const EnvironmentBanner: React.FC = () => {
       aria-label="Environment Notice"
       className={`w-full py-1.5 px-4 text-xs font-bold tracking-wider flex items-center justify-center gap-2 border-b z-50 select-none shadow-md ${
         isStaging
-          ? 'bg-purple-950/95 text-purple-200 border-purple-500/70'
-          : 'bg-amber-950/95 text-amber-200 border-amber-600/70'
+          ? 'bg-purple-100 text-purple-900 border-purple-300 dark:bg-purple-950/95 dark:text-purple-200 dark:border-purple-500/70'
+          : 'bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-950/95 dark:text-amber-200 dark:border-amber-600/70'
       }`}
     >
       {isStaging ? (
-        <ShieldAlert className="w-4 h-4 text-purple-400 shrink-0" />
+        <ShieldAlert className="w-4 h-4 text-purple-700 dark:text-purple-400 shrink-0" />
       ) : (
-        <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
+        <AlertTriangle className="w-4 h-4 text-amber-700 dark:text-amber-400 shrink-0" />
       )}
       <span>{label.toUpperCase()} ENVIRONMENT — Non-Production Instance (Zero Telemetry)</span>
     </aside>

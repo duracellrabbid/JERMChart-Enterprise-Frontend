@@ -38,13 +38,13 @@ export const SuperAdminVerifyEmailCard: React.FC<SuperAdminVerifyEmailCardProps>
   return (
     <div className="space-y-6">
       <div className="text-center">
-        <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-sm border border-emerald-600/60 bg-[#0e1812] text-emerald-400 shadow-inner">
+        <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-sm border border-emerald-300 bg-emerald-50 text-emerald-700 shadow-inner dark:border-emerald-600/60 dark:bg-[#0e1812] dark:text-emerald-400">
           <MailCheck className="h-6 w-6" />
         </div>
-        <h2 className="font-chancery text-base font-semibold tracking-wide text-slate-100">
+        <h2 className="font-chancery text-base font-semibold tracking-wide text-text-primary">
           Email Verification Challenge
         </h2>
-        <p className="mt-1 text-xs text-slate-400">
+        <p className="mt-1 text-xs text-text-muted">
           Open the verification email sent to your inbox and either click the verification link or paste the one-time verification token below.
         </p>
       </div>
@@ -53,12 +53,12 @@ export const SuperAdminVerifyEmailCard: React.FC<SuperAdminVerifyEmailCardProps>
         <div>
           <label
             htmlFor="email-token-input"
-            className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-300"
+            className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-text-muted"
           >
             Email Verification Token
           </label>
           <div className="relative">
-            <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
+            <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-text-muted">
               <KeyRound className="h-4 w-4" />
             </div>
             <input
@@ -69,7 +69,7 @@ export const SuperAdminVerifyEmailCard: React.FC<SuperAdminVerifyEmailCardProps>
               onChange={(e) => setToken(e.target.value)}
               placeholder="Paste token or open email link"
               required
-              className="w-full rounded-sm border border-[#1e2638] bg-[#07090e] py-2.5 pr-3 pl-9 font-mono text-xs text-slate-100 placeholder-slate-500 shadow-sm transition focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500/50 disabled:opacity-50"
+              className="w-full rounded-sm border border-border-strong bg-surface-bg py-2.5 pr-3 pl-9 font-mono text-xs text-text-primary placeholder:text-text-dim shadow-sm transition focus:border-accent-primary focus:outline-none focus:ring-1 focus:ring-accent-primary/50 disabled:opacity-50"
             />
           </div>
         </div>
@@ -77,7 +77,7 @@ export const SuperAdminVerifyEmailCard: React.FC<SuperAdminVerifyEmailCardProps>
         {errorMessage && (
           <div
             role="alert"
-            className="rounded-sm border border-rose-800/80 bg-rose-950/40 p-2.5 text-xs text-rose-300"
+            className="rounded-sm border border-rose-300 bg-rose-50 p-2.5 text-xs text-rose-800 dark:border-rose-800/80 dark:bg-rose-950/40 dark:text-rose-300"
           >
             {errorMessage}
           </div>
@@ -87,7 +87,7 @@ export const SuperAdminVerifyEmailCard: React.FC<SuperAdminVerifyEmailCardProps>
           <button
             type="submit"
             disabled={isLoading || !token.trim()}
-            className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-sm bg-amber-600 px-4 py-2.5 text-sm font-semibold text-[#07090e] shadow-sm transition hover:bg-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:ring-offset-2 focus:ring-offset-[#0c1017] disabled:cursor-not-allowed disabled:opacity-50"
+            className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-sm bg-accent-primary px-4 py-2.5 text-sm font-semibold text-accent-primary-fg shadow-sm transition hover:bg-accent-primary-hover focus:outline-none focus:ring-2 focus:ring-accent-primary focus:ring-offset-2 focus:ring-offset-surface-panel disabled:cursor-not-allowed disabled:opacity-50"
           >
             {isLoading ? 'Validating Token...' : 'Validate Email Link'}
             {!isLoading && <ArrowRight className="h-4 w-4" />}
@@ -97,7 +97,7 @@ export const SuperAdminVerifyEmailCard: React.FC<SuperAdminVerifyEmailCardProps>
             type="button"
             onClick={onBack}
             disabled={isLoading}
-            className="w-full cursor-pointer py-1.5 text-center text-xs text-slate-400 transition hover:text-slate-200"
+            className="w-full cursor-pointer py-1.5 text-center text-xs text-text-muted transition hover:text-text-primary"
           >
             Return to Login
           </button>

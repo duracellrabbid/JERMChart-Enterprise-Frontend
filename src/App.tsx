@@ -5,6 +5,7 @@
  */
 
 import React, { useEffect } from 'react';
+import { ThemeToggle } from '@client/components/common/ThemeToggle';
 import { useEnterpriseStore } from './store/useEnterpriseStore';
 import { LoginPage } from './components/auth/LoginPage';
 import { MfaChallengePage } from './components/auth/MfaChallengePage';
@@ -39,8 +40,11 @@ export const App: React.FC = () => {
   const renderContent = () => {
     if (isClaimRoute && claimToken) {
       return (
-        <div className="flex min-h-screen w-full items-center justify-center bg-[#07090e] px-4 py-12 text-slate-100">
-          <div className="w-full max-w-md rounded-sm border border-[#1e2638] bg-[#0c1017] p-8 shadow-2xl">
+        <div className="relative flex min-h-screen w-full items-center justify-center bg-surface-bg px-4 py-12 text-text-primary">
+          <div className="absolute top-4 right-4">
+            <ThemeToggle />
+          </div>
+          <div className="w-full max-w-md rounded-sm border border-border-subtle bg-surface-panel p-8 shadow-2xl">
             <ClaimOnboardingCard
               token={claimToken}
               onComplete={() => {
@@ -74,17 +78,17 @@ export const App: React.FC = () => {
     }
 
     return (
-      <div className="flex h-screen w-screen items-center justify-center bg-[#07090e] text-slate-100">
-        <div className="flex items-center gap-3 px-5 py-3 rounded border border-[#1e2638] bg-[#0c1017] shadow-xl">
-          <div className="w-5 h-5 border-2 border-amber-500 border-t-transparent rounded-full animate-spin" />
-          <span className="text-xs font-medium tracking-wide text-slate-200">Verifying Enterprise Session...</span>
+      <div className="flex h-screen w-screen items-center justify-center bg-surface-bg text-text-primary">
+        <div className="flex items-center gap-3 px-5 py-3 rounded-sm border border-border-subtle bg-surface-panel shadow-xl">
+          <div className="w-5 h-5 border-2 border-accent-primary border-t-transparent rounded-full animate-spin" />
+          <span className="text-xs font-medium tracking-wide text-text-primary">Verifying Enterprise Session...</span>
         </div>
       </div>
     );
   };
 
   return (
-    <div className="flex flex-col min-h-screen w-full bg-[#07090e]">
+    <div className="flex flex-col min-h-screen w-full bg-surface-bg text-text-primary">
       <EnvironmentBanner />
       <div className="flex-1 flex flex-col w-full relative">
         {renderContent()}

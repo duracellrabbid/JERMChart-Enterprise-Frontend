@@ -4,6 +4,7 @@ import { EnterpriseDashboard } from '../../../components/dashboard/EnterpriseDas
 import { AdminTeamModal } from '../../../components/dashboard/AdminTeamModal';
 import { ManageChartAccessModal } from '../../../components/dashboard/ManageChartAccessModal';
 import { useEnterpriseStore } from '../../../store/useEnterpriseStore';
+import { useThemeStore } from '@client/store/useThemeStore';
 import * as enterpriseApi from '../../../services/enterpriseApi';
 import type { EnterpriseUser, ChartSummaryItem } from '../../../types/enterprise';
 
@@ -107,6 +108,30 @@ describe('EnterpriseDashboard & Modals (TDD)', () => {
         expect(enterpriseApi.logout).toHaveBeenCalled();
         expect(useEnterpriseStore.getState().sessionState).toBe('unauthenticated');
       });
+    });
+
+    it('renders ThemeToggle in header and toggles document theme between dark and light', () => {
+      localStorage.removeItem('jermchart_theme');
+      useThemeStore.getState().initTheme('dark');
+      useEnterpriseStore.setState({
+        sessionState: 'aal2_authenticated',
+        currentUser: mockAdminUser,
+      });
+
+      render(<EnterpriseDashboard />);
+
+      expect(document.documentElement.dataset.theme).toBe('dark');
+      const toLightBtn = screen.getByRole('button', { name: /switch to light mode/i });
+      expect(toLightBtn).toHaveAttribute('aria-pressed', 'true');
+
+      fireEvent.click(toLightBtn);
+      expect(document.documentElement.dataset.theme).toBe('light');
+
+      const toDarkBtn = screen.getByRole('button', { name: /switch to dark mode/i });
+      expect(toDarkBtn).toHaveAttribute('aria-pressed', 'false');
+
+      fireEvent.click(toDarkBtn);
+      expect(document.documentElement.dataset.theme).toBe('dark');
     });
   });
 

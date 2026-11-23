@@ -32,39 +32,39 @@ const ConflictModal: React.FC<ConflictModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xs p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4">
       <div
         ref={modalRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="conflict-modal-title"
-        className="bg-[#0c1017] border border-amber-700/70 rounded-sm shadow-2xl w-full max-w-lg p-6"
+        className="bg-surface-panel border border-amber-400 dark:border-amber-700/70 rounded-sm shadow-2xl w-full max-w-lg p-6"
       >
-        <div className="flex items-center gap-3 text-amber-400 mb-3">
+        <div className="flex items-center gap-3 text-amber-700 dark:text-amber-400 mb-3">
           <AlertTriangle className="w-6 h-6 flex-shrink-0" />
-          <h3 id="conflict-modal-title" className="font-chancery text-base font-bold text-slate-100">
+          <h3 id="conflict-modal-title" className="font-chancery text-base font-bold text-text-primary">
             Version Conflict Detected
           </h3>
         </div>
 
-        <p className="text-xs text-slate-300 leading-relaxed mb-4">
+        <p className="text-xs text-text-muted leading-relaxed mb-4">
           Another user has saved a newer version of this chart (CHART_VERSION_CONFLICT).
           Your local changes conflict with the latest cloud version. You can either reload the latest
           cloud version, or keep your local state to export your work (Excel, PDF, or PowerPoint).
         </p>
 
-        <div className="flex items-center justify-end gap-3 pt-3 border-t border-[#1e2638]">
+        <div className="flex items-center justify-end gap-3 pt-3 border-t border-border-subtle">
           <button
             type="button"
             onClick={onKeepLocal}
-            className="px-4 py-2 text-xs font-medium text-slate-300 hover:text-white bg-[#07090e] hover:bg-[#151d2d] rounded-sm border border-[#1e2638] transition cursor-pointer"
+            className="px-4 py-2 text-xs font-medium text-text-muted hover:text-text-primary bg-surface-card hover:bg-surface-hover rounded-sm border border-border-subtle transition cursor-pointer"
           >
             Keep Local State
           </button>
           <button
             type="button"
             onClick={onReloadCloud}
-            className="px-4 py-2 text-xs font-semibold text-[#07090e] bg-amber-600 hover:bg-amber-500 rounded-sm transition cursor-pointer border border-amber-500/80"
+            className="px-4 py-2 text-xs font-semibold text-accent-primary-fg bg-accent-primary hover:bg-accent-primary-hover rounded-sm transition cursor-pointer border border-accent-primary"
           >
             Reload Cloud Version
           </button>
@@ -90,18 +90,18 @@ const UnsavedChangesModal: React.FC<UnsavedChangesModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xs p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4">
       <div
         ref={modalRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="unsaved-changes-title"
-        className="bg-[#0c1017] border border-[#1e2638] rounded-sm shadow-2xl w-full max-w-md p-6"
+        className="bg-surface-panel border border-border-subtle rounded-sm shadow-2xl w-full max-w-md p-6"
       >
-        <h3 id="unsaved-changes-title" className="font-chancery text-base font-bold text-slate-100 mb-2">
+        <h3 id="unsaved-changes-title" className="font-chancery text-base font-bold text-text-primary mb-2">
           Unsaved Changes
         </h3>
-        <p className="text-xs text-slate-300 mb-4 leading-relaxed">
+        <p className="text-xs text-text-muted mb-4 leading-relaxed">
           You have unsaved changes that will be lost if you return to the dashboard.
           Are you sure you want to discard your changes?
         </p>
@@ -109,7 +109,7 @@ const UnsavedChangesModal: React.FC<UnsavedChangesModalProps> = ({
           <button
             type="button"
             onClick={onCancel}
-            className="px-4 py-2 text-xs font-medium text-slate-300 hover:text-white transition cursor-pointer"
+            className="px-4 py-2 text-xs font-medium text-text-muted hover:text-text-primary transition cursor-pointer"
           >
             Keep Editing
           </button>
@@ -262,9 +262,9 @@ export const EnterpriseChartWorkspace: React.FC = () => {
     <button
       onClick={handleBackToDashboard}
       title="Back to Dashboard"
-      className="inline-flex items-center justify-center gap-1.5 h-8 px-2.5 bg-[#0c1017] hover:bg-[#151d2d] text-slate-200 text-xs font-medium rounded-md border border-[#1e2638] hover:border-amber-500/50 whitespace-nowrap shrink-0 transition cursor-pointer"
+      className="inline-flex items-center justify-center gap-1.5 h-8 px-2.5 bg-surface-card hover:bg-surface-hover text-text-primary text-xs font-medium rounded-sm border border-border-subtle hover:border-accent-primary/50 whitespace-nowrap shrink-0 transition cursor-pointer"
     >
-      <ArrowLeft className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+      <ArrowLeft className="w-3.5 h-3.5 text-accent-primary shrink-0" />
       <span>Back to Dashboard</span>
     </button>
   );
@@ -275,10 +275,10 @@ export const EnterpriseChartWorkspace: React.FC = () => {
   const headerRightSlot = (
     <div className="flex items-center gap-2 shrink-0">
       <span
-        className={`inline-flex items-center justify-center gap-1.5 h-8 px-2.5 text-xs font-semibold rounded-md whitespace-nowrap shrink-0 ${
+        className={`inline-flex items-center justify-center gap-1.5 h-8 px-2.5 text-xs font-semibold rounded-sm whitespace-nowrap shrink-0 ${
           isReadOnly
-            ? 'bg-amber-950/60 text-amber-300 border border-amber-700/60'
-            : 'bg-emerald-950/60 text-emerald-300 border border-emerald-700/60'
+            ? 'bg-amber-50 text-amber-800 border border-amber-300 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-700/60'
+            : 'bg-emerald-50 text-emerald-800 border border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-700/60'
         }`}
       >
         <Shield className="w-3.5 h-3.5 shrink-0" />
@@ -290,7 +290,7 @@ export const EnterpriseChartWorkspace: React.FC = () => {
           onClick={handleSaveToCloud}
           disabled={!hasUnsavedChanges || isSaving}
           title={`Save to Cloud (v${versionLabel}) · Vault Commit`}
-          className="inline-flex items-center justify-center gap-1.5 h-8 px-3 bg-amber-600 hover:bg-amber-500 disabled:opacity-40 disabled:cursor-not-allowed text-[#07090e] font-semibold text-xs rounded-md shadow-sm whitespace-nowrap shrink-0 transition cursor-pointer border border-amber-500/80"
+          className="inline-flex items-center justify-center gap-1.5 h-8 px-3 bg-accent-primary hover:bg-accent-primary-hover disabled:opacity-40 disabled:cursor-not-allowed text-accent-primary-fg font-semibold text-xs rounded-sm shadow-sm whitespace-nowrap shrink-0 transition cursor-pointer border border-accent-primary"
         >
           <Shield className="w-3.5 h-3.5 shrink-0" />
           <span>{isSaving ? 'Committing...' : `Save to Cloud (v${versionLabel})`}</span>

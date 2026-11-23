@@ -5,8 +5,18 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="robots" content="noindex, nofollow, noarchive, nosnippet" />
     <title>JERMChart Platform Administration</title>
+    <script>
+      (function () {
+        try {
+          var t = localStorage.getItem('jermchart_theme');
+          document.documentElement.dataset.theme = t === 'dark' || t === 'light' ? t : 'dark';
+        } catch (_) {
+          document.documentElement.dataset.theme = 'dark';
+        }
+      })();
+    </script>
   </head>
-  <body class="bg-[#07090e] text-slate-100 antialiased">
+  <body class="bg-surface-bg text-text-primary antialiased">
     <div id="root"></div>
     <script type="module" src="/src/super-admin/main.tsx"></script>
   </body>

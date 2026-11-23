@@ -5,6 +5,7 @@ import { SuperAdminDashboard } from '../../super-admin/components/dashboard/Supe
 import { EnterpriseRosterView } from '../../super-admin/components/dashboard/EnterpriseRosterView';
 import { SuperAdminApp } from '../../super-admin/SuperAdminApp';
 import { useSuperAdminStore } from '../../super-admin/store/useSuperAdminStore';
+import { useThemeStore } from '@client/store/useThemeStore';
 import * as superAdminApi from '../../super-admin/services/superAdminApi';
 import * as enterpriseApi from '../../services/enterpriseApi';
 
@@ -65,6 +66,36 @@ describe('SuperAdminDashboard and SuperAdminApp', () => {
       // Switch back to Tenants tab
       fireEvent.click(screen.getByRole('tab', { name: /Enterprise Tenants/i }));
       expect(screen.getByText('Acme Fiduciary Corp')).toBeInTheDocument();
+    });
+
+    it('renders ThemeToggle in header and toggles document theme between dark and light', () => {
+      localStorage.removeItem('jermchart_theme');
+      useThemeStore.getState().initTheme('dark');
+      useSuperAdminStore.setState({
+        authStage: 'authenticated',
+        adminProfile: {
+          id: 'admin-1',
+          email: 'admin@jermchart.local',
+          role: 'super_admin',
+          is_active: true,
+        },
+        enterprises: [],
+      });
+
+      render(<SuperAdminDashboard />);
+
+      expect(document.documentElement.dataset.theme).toBe('dark');
+      const toLightBtn = screen.getByRole('button', { name: /switch to light mode/i });
+      expect(toLightBtn).toHaveAttribute('aria-pressed', 'true');
+
+      fireEvent.click(toLightBtn);
+      expect(document.documentElement.dataset.theme).toBe('light');
+
+      const toDarkBtn = screen.getByRole('button', { name: /switch to dark mode/i });
+      expect(toDarkBtn).toHaveAttribute('aria-pressed', 'false');
+
+      fireEvent.click(toDarkBtn);
+      expect(document.documentElement.dataset.theme).toBe('dark');
     });
 
     it('opens Onboard Enterprise modal, submits data, and closes modal', async () => {

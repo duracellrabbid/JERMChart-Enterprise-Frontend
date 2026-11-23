@@ -31,13 +31,13 @@ export const SuperAdminTotpCard: React.FC<SuperAdminTotpCardProps> = ({
   return (
     <div className="space-y-6">
       <div className="text-center">
-        <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-sm border border-amber-600/60 bg-[#16120c] text-amber-500 shadow-inner">
+        <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-sm border border-amber-300 bg-amber-50 text-amber-700 shadow-inner dark:border-amber-600/60 dark:bg-[#16120c] dark:text-amber-500">
           <Smartphone className="h-6 w-6" />
         </div>
-        <h2 className="font-chancery text-base font-semibold tracking-wide text-slate-100">
+        <h2 className="font-chancery text-base font-semibold tracking-wide text-text-primary">
           Two-Factor Authentication
         </h2>
-        <p className="mt-1 text-xs text-slate-400">
+        <p className="mt-1 text-xs text-text-muted">
           Tier 3: Enter the 6-digit code from your authenticator app
         </p>
       </div>
@@ -46,7 +46,7 @@ export const SuperAdminTotpCard: React.FC<SuperAdminTotpCardProps> = ({
         <div>
           <label
             htmlFor="totp-code-input"
-            className="mb-1.5 block text-center text-xs font-semibold uppercase tracking-wider text-slate-300"
+            className="mb-1.5 block text-center text-xs font-semibold uppercase tracking-wider text-text-muted"
           >
             Authenticator 6-Digit TOTP
           </label>
@@ -62,7 +62,7 @@ export const SuperAdminTotpCard: React.FC<SuperAdminTotpCardProps> = ({
               onChange={handleCodeChange}
               placeholder="000000"
               autoFocus
-              className="w-48 rounded-sm border border-[#1e2638] bg-[#07090e] py-3 text-center font-mono text-2xl tracking-[0.35em] text-slate-100 placeholder-slate-600 shadow-sm transition focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500/50 disabled:opacity-50"
+              className="w-48 rounded-sm border border-border-strong bg-surface-bg py-3 text-center font-mono text-2xl tracking-[0.35em] text-text-primary placeholder:text-text-dim shadow-sm transition focus:border-accent-primary focus:outline-none focus:ring-1 focus:ring-accent-primary/50 disabled:opacity-50"
             />
           </div>
         </div>
@@ -70,7 +70,7 @@ export const SuperAdminTotpCard: React.FC<SuperAdminTotpCardProps> = ({
         {errorMessage && (
           <div
             role="alert"
-            className="rounded-sm border border-rose-800/80 bg-rose-950/40 p-2.5 text-xs text-rose-300"
+            className="rounded-sm border border-rose-300 bg-rose-50 p-2.5 text-xs text-rose-800 dark:border-rose-800/80 dark:bg-rose-950/40 dark:text-rose-300"
           >
             {errorMessage}
           </div>
@@ -80,7 +80,7 @@ export const SuperAdminTotpCard: React.FC<SuperAdminTotpCardProps> = ({
           <button
             type="submit"
             disabled={isLoading || code.length !== 6}
-            className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-sm bg-amber-600 px-4 py-2.5 text-sm font-semibold text-[#07090e] shadow-sm transition hover:bg-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:ring-offset-2 focus:ring-offset-[#0c1017] disabled:cursor-not-allowed disabled:opacity-50"
+            className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-sm bg-accent-primary px-4 py-2.5 text-sm font-semibold text-accent-primary-fg shadow-sm transition hover:bg-accent-primary-hover focus:outline-none focus:ring-2 focus:ring-accent-primary focus:ring-offset-2 focus:ring-offset-surface-panel disabled:cursor-not-allowed disabled:opacity-50"
           >
             {isLoading ? 'Verifying TOTP...' : 'Establish AAL3 Session'}
             {!isLoading && <ShieldCheck className="h-4 w-4" />}
@@ -90,7 +90,7 @@ export const SuperAdminTotpCard: React.FC<SuperAdminTotpCardProps> = ({
             type="button"
             onClick={onBack}
             disabled={isLoading}
-            className="w-full cursor-pointer py-1.5 text-center text-xs text-slate-400 transition hover:text-slate-200"
+            className="w-full cursor-pointer py-1.5 text-center text-xs text-text-muted transition hover:text-text-primary"
           >
             Back to Email Challenge
           </button>

@@ -31,24 +31,24 @@ const UserAssignmentRow: React.FC<UserAssignmentRowProps> = ({
   onPermissionChange,
 }) => {
   return (
-    <tr className="border-b border-[#1e2638] hover:bg-[#101622] transition">
+    <tr className="border-b border-border-subtle hover:bg-surface-hover transition">
       <td className="px-4 py-3">
         <label className="flex items-center gap-2 cursor-pointer">
           <input
             type="checkbox"
             checked={isAssigned}
             onChange={() => onToggleAssigned(user.id)}
-            className="rounded-sm border-[#1e2638] bg-[#07090e] text-amber-500 focus:ring-amber-400"
+            className="rounded-sm border-border-strong bg-surface-bg text-accent-primary focus:ring-accent-primary"
           />
-          <span className="text-sm font-medium text-slate-200">{user.email}</span>
+          <span className="text-sm font-medium text-text-primary">{user.email}</span>
         </label>
       </td>
       <td className="px-4 py-3">
         <span
           className={`inline-block px-2 py-0.5 text-xs rounded-sm font-medium ${
             user.role === 'admin'
-              ? 'bg-amber-950/60 text-amber-300 border border-amber-700/60'
-              : 'bg-[#101622] text-slate-300 border border-[#1e2638]'
+              ? 'bg-amber-50 text-amber-800 border border-amber-300 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-700/60'
+              : 'bg-surface-card text-text-muted border border-border-subtle'
           }`}
         >
           {user.role === 'admin' ? 'Admin' : 'User'}
@@ -59,10 +59,10 @@ const UserAssignmentRow: React.FC<UserAssignmentRowProps> = ({
           value={permission}
           disabled={!isAssigned}
           onChange={(e) => onPermissionChange(user.id, e.target.value as ChartPermission)}
-          className={`text-xs px-2 py-1 rounded-sm border bg-[#07090e] focus:outline-none focus:ring-1 focus:ring-amber-400 ${
+          className={`text-xs px-2 py-1 rounded-sm border bg-surface-bg focus:outline-none focus:ring-1 focus:ring-accent-primary ${
             isAssigned
-              ? 'text-slate-100 border-[#1e2638]'
-              : 'text-slate-500 border-[#1e2638] cursor-not-allowed opacity-50'
+              ? 'text-text-primary border-border-strong'
+              : 'text-text-dim border-border-subtle cursor-not-allowed opacity-50'
           }`}
         >
           <option value="READ_WRITE">Read/Write</option>
@@ -150,25 +150,25 @@ export const ManageChartAccessModal: React.FC<ManageChartAccessModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xs p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4">
       <div
         ref={modalRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="manage-access-title"
-        className="bg-[#0c1017] border border-[#1e2638] rounded-sm shadow-2xl w-full max-w-xl overflow-hidden flex flex-col max-h-[85vh]"
+        className="bg-surface-panel border border-border-subtle rounded-sm shadow-2xl w-full max-w-xl overflow-hidden flex flex-col max-h-[85vh]"
       >
         {/* Modal Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-[#1e2638]">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-border-subtle">
           <div className="flex items-center gap-2">
-            <ShieldCheck className="w-5 h-5 text-amber-500" />
-            <h2 id="manage-access-title" className="font-chancery text-base font-semibold text-slate-100">
+            <ShieldCheck className="w-5 h-5 text-accent-primary" />
+            <h2 id="manage-access-title" className="font-chancery text-base font-semibold text-text-primary">
               Manage Chart Access
             </h2>
           </div>
           <button
             onClick={onClose}
-            className="p-1 rounded text-slate-400 hover:text-white hover:bg-[#151d2d] transition cursor-pointer"
+            className="p-1 rounded-sm text-text-muted hover:text-text-primary hover:bg-surface-hover transition cursor-pointer"
             aria-label="Close modal"
           >
             <X className="w-5 h-5" />
@@ -178,14 +178,14 @@ export const ManageChartAccessModal: React.FC<ManageChartAccessModalProps> = ({
         {/* Modal Content */}
         <div className="p-6 overflow-y-auto flex-1">
           <div className="mb-4">
-            <span className="text-xs uppercase tracking-wider text-slate-400 font-medium">Chart</span>
-            <p className="font-chancery text-sm font-semibold text-amber-300">{chart.chartTitle}</p>
+            <span className="text-xs uppercase tracking-wider text-text-muted font-medium">Chart</span>
+            <p className="font-chancery text-sm font-semibold text-amber-700 dark:text-amber-300">{chart.chartTitle}</p>
           </div>
 
-          <div className="border border-[#1e2638] rounded-sm overflow-hidden bg-[#07090e]">
+          <div className="border border-border-subtle rounded-sm overflow-hidden bg-surface-bg">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="bg-[#0a0d14] border-b border-[#1e2638] text-slate-400 text-xs font-semibold uppercase tracking-wider">
+                <tr className="bg-surface-card border-b border-border-subtle text-text-muted text-xs font-semibold uppercase tracking-wider">
                   <th className="px-4 py-2.5">User</th>
                   <th className="px-4 py-2.5">Org Role</th>
                   <th className="px-4 py-2.5 text-right">Access Permission</th>
@@ -211,11 +211,11 @@ export const ManageChartAccessModal: React.FC<ManageChartAccessModalProps> = ({
         </div>
 
         {/* Modal Footer */}
-        <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-[#1e2638] bg-[#0c1017]">
+        <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-border-subtle bg-surface-panel">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 text-xs font-medium text-slate-300 hover:text-white hover:bg-[#151d2d] rounded-sm transition cursor-pointer"
+            className="px-4 py-2 text-xs font-medium text-text-muted hover:text-text-primary hover:bg-surface-hover rounded-sm transition cursor-pointer"
           >
             Cancel
           </button>
@@ -223,7 +223,7 @@ export const ManageChartAccessModal: React.FC<ManageChartAccessModalProps> = ({
             type="button"
             disabled={isSubmitting}
             onClick={handleSave}
-            className="px-4 py-2 text-xs font-semibold text-[#07090e] bg-amber-600 hover:bg-amber-500 disabled:opacity-50 rounded-sm shadow-sm transition cursor-pointer border border-amber-500/80"
+            className="px-4 py-2 text-xs font-semibold text-accent-primary-fg bg-accent-primary hover:bg-accent-primary-hover disabled:opacity-50 rounded-sm shadow-sm transition cursor-pointer border border-accent-primary"
           >
             {isSubmitting ? 'Saving...' : 'Save Access Permissions'}
           </button>

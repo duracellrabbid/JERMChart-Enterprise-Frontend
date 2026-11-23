@@ -59,8 +59,8 @@ export const ProviderSelectorSection: React.FC<ProviderSelectorProps> = ({
   defaultProvider,
   onChange,
 }) => (
-  <div className="mb-6 p-4 rounded-sm bg-[#07090e] border border-[#1e2638]">
-    <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2">
+  <div className="mb-6 p-4 rounded-sm bg-surface-bg border border-border-subtle">
+    <label className="block text-xs font-semibold text-text-muted uppercase tracking-wider mb-2">
       Default Organization Provider
     </label>
     <div className="grid grid-cols-2 gap-3">
@@ -69,11 +69,11 @@ export const ProviderSelectorSection: React.FC<ProviderSelectorProps> = ({
         onClick={() => onChange('gemini')}
         className={`flex items-center gap-2 p-3 rounded-sm border text-left transition cursor-pointer ${
           defaultProvider === 'gemini'
-            ? 'bg-amber-950/40 border-amber-500 text-amber-200'
-            : 'bg-[#0c1017] border-[#1e2638] text-slate-400 hover:text-slate-200 hover:border-slate-700'
+            ? 'bg-amber-50 border-amber-500 text-amber-900 dark:bg-amber-950/40 dark:border-amber-500 dark:text-amber-200'
+            : 'bg-surface-panel border-border-subtle text-text-muted hover:text-text-primary hover:border-border-strong'
         }`}
       >
-        <Sparkles className="w-4 h-4 text-amber-500 flex-shrink-0" />
+        <Sparkles className="w-4 h-4 text-accent-primary flex-shrink-0" />
         <div>
           <div className="text-xs font-semibold">Google Gemini</div>
           <div className="text-[11px] opacity-75">Cloud Multimodal Vision</div>
@@ -85,11 +85,11 @@ export const ProviderSelectorSection: React.FC<ProviderSelectorProps> = ({
         onClick={() => onChange('ollama')}
         className={`flex items-center gap-2 p-3 rounded-sm border text-left transition cursor-pointer ${
           defaultProvider === 'ollama'
-            ? 'bg-amber-950/40 border-amber-500 text-amber-200'
-            : 'bg-[#0c1017] border-[#1e2638] text-slate-400 hover:text-slate-200 hover:border-slate-700'
+            ? 'bg-amber-50 border-amber-500 text-amber-900 dark:bg-amber-950/40 dark:border-amber-500 dark:text-amber-200'
+            : 'bg-surface-panel border-border-subtle text-text-muted hover:text-text-primary hover:border-border-strong'
         }`}
       >
-        <Server className="w-4 h-4 text-amber-500 flex-shrink-0" />
+        <Server className="w-4 h-4 text-accent-primary flex-shrink-0" />
         <div>
           <div className="text-xs font-semibold">Enterprise Ollama</div>
           <div className="text-[11px] opacity-75">Self-Hosted Vision Nodes</div>
@@ -124,35 +124,35 @@ export const GeminiConfigSection: React.FC<GeminiConfigSectionProps> = ({
   onTest,
   isTesting,
 }) => (
-  <div className="mb-6 p-4 rounded-sm bg-[#0c1017] border border-[#1e2638]">
+  <div className="mb-6 p-4 rounded-sm bg-surface-panel border border-border-subtle">
     <div className="flex items-center justify-between mb-4">
       <div className="flex items-center gap-2">
-        <Sparkles className="w-4 h-4 text-amber-500" />
-        <h4 className="text-xs font-bold text-slate-200 uppercase tracking-wide">
+        <Sparkles className="w-4 h-4 text-accent-primary" />
+        <h4 className="text-xs font-bold text-text-primary uppercase tracking-wide">
           Google Gemini Configuration
         </h4>
       </div>
-      <label className="flex items-center gap-2 cursor-pointer text-xs text-slate-300">
+      <label className="flex items-center gap-2 cursor-pointer text-xs text-text-muted">
         <span>Enable Gemini</span>
         <input
           type="checkbox"
           checked={enabled}
           onChange={(e) => onToggle(e.target.checked)}
-          className="rounded border-[#1e2638] text-amber-600 focus:ring-amber-500"
+          className="rounded-sm border-border-strong text-accent-primary focus:ring-accent-primary"
         />
       </label>
     </div>
 
     {enabled && (
-      <div className="space-y-4 pt-2 border-t border-[#1e2638]/70">
+      <div className="space-y-4 pt-2 border-t border-border-subtle">
         <div>
-          <label className="block text-xs font-medium text-slate-400 mb-1">
+          <label className="block text-xs font-medium text-text-muted mb-1">
             Gemini Vision Model
           </label>
           <select
             value={model}
             onChange={(e) => onModelChange(e.target.value)}
-            className="w-full bg-[#07090e] border border-[#1e2638] rounded-sm px-3 py-2 text-xs text-slate-200 focus:outline-hidden focus:border-amber-500"
+            className="w-full bg-surface-bg border border-border-strong rounded-sm px-3 py-2 text-xs text-text-primary focus:outline-hidden focus:border-accent-primary"
           >
             {GEMINI_MODEL_OPTIONS.map((opt) => (
               <option key={opt.id} value={opt.id}>
@@ -163,7 +163,7 @@ export const GeminiConfigSection: React.FC<GeminiConfigSectionProps> = ({
         </div>
 
         <div>
-          <label className="block text-xs font-medium text-slate-400 mb-1">
+          <label className="block text-xs font-medium text-text-muted mb-1">
             Gemini API Key
           </label>
           <div className="relative">
@@ -176,11 +176,11 @@ export const GeminiConfigSection: React.FC<GeminiConfigSectionProps> = ({
                   ? `Configured (${maskedKey}) - leave blank to keep`
                   : 'Enter AI Studio API Key'
               }
-              className="w-full bg-[#07090e] border border-[#1e2638] rounded-sm px-3 py-2 text-xs text-slate-200 focus:outline-hidden focus:border-amber-500 font-mono"
+              className="w-full bg-surface-bg border border-border-strong rounded-sm px-3 py-2 text-xs text-text-primary placeholder:text-text-dim focus:outline-hidden focus:border-accent-primary font-mono"
             />
-            <Key className="w-3.5 h-3.5 text-slate-500 absolute right-3 top-2.5" />
+            <Key className="w-3.5 h-3.5 text-text-dim absolute right-3 top-2.5" />
           </div>
-          <p className="text-[11px] text-slate-500 mt-1">
+          <p className="text-[11px] text-text-dim mt-1">
             Keys are envelope-encrypted using AES-256-GCM via the tenant KMS provider.
           </p>
         </div>
@@ -190,9 +190,9 @@ export const GeminiConfigSection: React.FC<GeminiConfigSectionProps> = ({
             type="button"
             onClick={onTest}
             disabled={isTesting || (!apiKey && !isKeyConfigured)}
-            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-sm border border-[#1e2638] bg-[#07090e] hover:bg-[#151d2d] text-slate-300 hover:text-white disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
+            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-sm border border-border-subtle bg-surface-card hover:bg-surface-hover text-text-muted hover:text-text-primary disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
           >
-            {isTesting && <RefreshCw className="w-3.5 h-3.5 animate-spin text-amber-500" />}
+            {isTesting && <RefreshCw className="w-3.5 h-3.5 animate-spin text-accent-primary" />}
             <span>Test Gemini Connection</span>
           </button>
         </div>
@@ -230,29 +230,29 @@ export const OllamaConfigSection: React.FC<OllamaConfigSectionProps> = ({
   onTest,
   isTesting,
 }) => (
-  <div className="mb-6 p-4 rounded-sm bg-[#0c1017] border border-[#1e2638]">
+  <div className="mb-6 p-4 rounded-sm bg-surface-panel border border-border-subtle">
     <div className="flex items-center justify-between mb-4">
       <div className="flex items-center gap-2">
-        <Server className="w-4 h-4 text-amber-500" />
-        <h4 className="text-xs font-bold text-slate-200 uppercase tracking-wide">
+        <Server className="w-4 h-4 text-accent-primary" />
+        <h4 className="text-xs font-bold text-text-primary uppercase tracking-wide">
           Enterprise Ollama Configuration
         </h4>
       </div>
-      <label className="flex items-center gap-2 cursor-pointer text-xs text-slate-300">
+      <label className="flex items-center gap-2 cursor-pointer text-xs text-text-muted">
         <span>Enable Ollama</span>
         <input
           type="checkbox"
           checked={enabled}
           onChange={(e) => onToggle(e.target.checked)}
-          className="rounded border-[#1e2638] text-amber-600 focus:ring-amber-500"
+          className="rounded-sm border-border-strong text-accent-primary focus:ring-accent-primary"
         />
       </label>
     </div>
 
     {enabled && (
-      <div className="space-y-4 pt-2 border-t border-[#1e2638]/70">
+      <div className="space-y-4 pt-2 border-t border-border-subtle">
         <div>
-          <label className="block text-xs font-medium text-slate-400 mb-1">
+          <label className="block text-xs font-medium text-text-muted mb-1">
             Ollama Server Base URL
           </label>
           <div className="flex gap-2">
@@ -261,34 +261,34 @@ export const OllamaConfigSection: React.FC<OllamaConfigSectionProps> = ({
               value={url}
               onChange={(e) => onUrlChange(e.target.value)}
               placeholder="https://ollama.corp.internal:11434"
-              className={`flex-1 bg-[#07090e] border rounded-sm px-3 py-2 text-xs text-slate-200 focus:outline-hidden font-mono ${
-                urlError ? 'border-rose-500 focus:border-rose-500' : 'border-[#1e2638] focus:border-amber-500'
+              className={`flex-1 bg-surface-bg border rounded-sm px-3 py-2 text-xs text-text-primary placeholder:text-text-dim focus:outline-hidden font-mono ${
+                urlError ? 'border-rose-500 focus:border-rose-500' : 'border-border-strong focus:border-accent-primary'
               }`}
             />
             <button
               type="button"
               onClick={onFetchModels}
               disabled={isFetchingModels || Boolean(urlError) || !url.trim()}
-              className="flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-sm border border-[#1e2638] bg-[#07090e] hover:bg-[#151d2d] text-slate-300 hover:text-white disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer flex-shrink-0"
+              className="flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-sm border border-border-subtle bg-surface-card hover:bg-surface-hover text-text-muted hover:text-text-primary disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer flex-shrink-0"
             >
-              {isFetchingModels && <RefreshCw className="w-3.5 h-3.5 animate-spin text-amber-500" />}
+              {isFetchingModels && <RefreshCw className="w-3.5 h-3.5 animate-spin text-accent-primary" />}
               <span>Fetch Models</span>
             </button>
           </div>
           {urlError ? (
-            <p className="text-[11px] text-rose-400 mt-1 flex items-center gap-1">
+            <p className="text-[11px] text-rose-700 dark:text-rose-400 mt-1 flex items-center gap-1">
               <AlertCircle className="w-3 h-3 flex-shrink-0" />
               <span>{urlError}</span>
             </p>
           ) : (
-            <p className="text-[11px] text-slate-500 mt-1">
+            <p className="text-[11px] text-text-dim mt-1">
               Must be an enterprise-routable HTTP(S) endpoint. Loopback (localhost, 127.0.0.1) is blocked.
             </p>
           )}
         </div>
 
         <div>
-          <label htmlFor="ollama-model-select" className="block text-xs font-medium text-slate-400 mb-1">
+          <label htmlFor="ollama-model-select" className="block text-xs font-medium text-text-muted mb-1">
             Vision OCR Model
           </label>
           {availableModels.length > 0 ? (
@@ -297,7 +297,7 @@ export const OllamaConfigSection: React.FC<OllamaConfigSectionProps> = ({
               aria-label="Vision OCR Model"
               value={model}
               onChange={(e) => onModelChange(e.target.value)}
-              className="w-full bg-[#07090e] border border-[#1e2638] rounded-sm px-3 py-2 text-xs text-slate-200 focus:outline-hidden focus:border-amber-500"
+              className="w-full bg-surface-bg border border-border-strong rounded-sm px-3 py-2 text-xs text-text-primary focus:outline-hidden focus:border-accent-primary"
             >
               <option value="">-- Select Vision Model --</option>
               {availableModels.map((m) => (
@@ -314,7 +314,7 @@ export const OllamaConfigSection: React.FC<OllamaConfigSectionProps> = ({
               value={model}
               onChange={(e) => onModelChange(e.target.value)}
               placeholder="e.g. llama3.2-vision:latest"
-              className="w-full bg-[#07090e] border border-[#1e2638] rounded-sm px-3 py-2 text-xs text-slate-200 focus:outline-hidden focus:border-amber-500 font-mono"
+              className="w-full bg-surface-bg border border-border-strong rounded-sm px-3 py-2 text-xs text-text-primary placeholder:text-text-dim focus:outline-hidden focus:border-accent-primary font-mono"
             />
           )}
         </div>
@@ -324,9 +324,9 @@ export const OllamaConfigSection: React.FC<OllamaConfigSectionProps> = ({
             type="button"
             onClick={onTest}
             disabled={isTesting || Boolean(urlError) || !url.trim() || !model.trim()}
-            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-sm border border-[#1e2638] bg-[#07090e] hover:bg-[#151d2d] text-slate-300 hover:text-white disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
+            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-sm border border-border-subtle bg-surface-card hover:bg-surface-hover text-text-muted hover:text-text-primary disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
           >
-            {isTesting && <RefreshCw className="w-3.5 h-3.5 animate-spin text-amber-500" />}
+            {isTesting && <RefreshCw className="w-3.5 h-3.5 animate-spin text-accent-primary" />}
             <span>Test Ollama Connection</span>
           </button>
         </div>
@@ -491,30 +491,30 @@ export const AdminLlmConfigModal: React.FC<AdminLlmConfigModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-xs p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4">
       <div
         ref={modalRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="llm-config-modal-title"
-        className="bg-[#0a0d14] border border-[#1e2638] rounded-sm shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden"
+        className="bg-surface-bg border border-border-subtle rounded-sm shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden"
       >
         {/* Header */}
-        <div className="px-6 py-4 border-b border-[#1e2638] flex items-center justify-between bg-[#0c1017] flex-shrink-0">
+        <div className="px-6 py-4 border-b border-border-subtle flex items-center justify-between bg-surface-panel flex-shrink-0">
           <div className="flex items-center gap-2.5">
-            <Cpu className="w-5 h-5 text-amber-500" />
+            <Cpu className="w-5 h-5 text-accent-primary" />
             <div>
-              <h3 id="llm-config-modal-title" className="font-chancery text-base font-bold text-slate-100">
+              <h3 id="llm-config-modal-title" className="font-chancery text-base font-bold text-text-primary">
                 Enterprise AI & Vision OCR Configuration
               </h3>
-              <p className="text-[11px] text-slate-400">
+              <p className="text-[11px] text-text-muted">
                 Manage organization-wide multimodal vision models and KMS-encrypted credentials
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="text-slate-400 hover:text-white transition cursor-pointer p-1"
+            className="text-text-muted hover:text-text-primary transition cursor-pointer p-1"
           >
             <X className="w-4 h-4" />
           </button>
@@ -523,8 +523,8 @@ export const AdminLlmConfigModal: React.FC<AdminLlmConfigModalProps> = ({
         {/* Body */}
         <form onSubmit={handleSave} className="flex-1 overflow-y-auto p-6 space-y-4">
           {isLoading ? (
-            <div className="flex items-center justify-center py-12 text-slate-400 gap-2">
-              <RefreshCw className="w-5 h-5 animate-spin text-amber-500" />
+            <div className="flex items-center justify-center py-12 text-text-muted gap-2">
+              <RefreshCw className="w-5 h-5 animate-spin text-accent-primary" />
               <span className="text-xs">Loading enterprise configuration...</span>
             </div>
           ) : (
@@ -533,8 +533,8 @@ export const AdminLlmConfigModal: React.FC<AdminLlmConfigModalProps> = ({
                 <div
                   className={`p-3 rounded-sm text-xs flex items-center gap-2 ${
                     statusMessage.type === 'success'
-                      ? 'bg-emerald-950/60 border border-emerald-800 text-emerald-300'
-                      : 'bg-rose-950/60 border border-rose-800 text-rose-300'
+                      ? 'bg-emerald-50 border border-emerald-300 text-emerald-800 dark:bg-emerald-950/60 dark:border-emerald-800 dark:text-emerald-300'
+                      : 'bg-rose-50 border border-rose-300 text-rose-800 dark:bg-rose-950/60 dark:border-rose-800 dark:text-rose-300'
                   }`}
                 >
                   {statusMessage.type === 'success' ? (
@@ -582,19 +582,19 @@ export const AdminLlmConfigModal: React.FC<AdminLlmConfigModalProps> = ({
           )}
 
           {/* Footer Actions */}
-          <div className="pt-4 border-t border-[#1e2638] flex items-center justify-end gap-3">
+          <div className="pt-4 border-t border-border-subtle flex items-center justify-end gap-3">
             <button
               type="button"
               onClick={onClose}
               disabled={isSaving}
-              className="px-4 py-2 text-xs font-medium text-slate-300 hover:text-white bg-[#0c1017] hover:bg-[#151d2d] rounded-sm border border-[#1e2638] transition cursor-pointer"
+              className="px-4 py-2 text-xs font-medium text-text-muted hover:text-text-primary bg-surface-panel hover:bg-surface-hover rounded-sm border border-border-subtle transition cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={isSaving || isLoading}
-              className="flex items-center gap-2 px-5 py-2 text-xs font-semibold text-[#07090e] bg-amber-600 hover:bg-amber-500 disabled:opacity-40 disabled:cursor-not-allowed rounded-sm border border-amber-500 shadow-sm transition cursor-pointer"
+              className="flex items-center gap-2 px-5 py-2 text-xs font-semibold text-accent-primary-fg bg-accent-primary hover:bg-accent-primary-hover disabled:opacity-40 disabled:cursor-not-allowed rounded-sm border border-accent-primary shadow-sm transition cursor-pointer"
             >
               {isSaving && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
               <span>{isSaving ? 'Encrypting & Saving...' : 'Save Configuration'}</span>

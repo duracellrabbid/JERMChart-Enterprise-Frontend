@@ -39,8 +39,10 @@ export default defineConfig(({ mode }) => {
         { find: /^react-dom\/(.*)$/, replacement: path.resolve(import.meta.dirname, 'node_modules/react-dom/$1') },
         { find: /^zustand$/, replacement: path.resolve(import.meta.dirname, 'node_modules/zustand') },
         { find: /^zustand\/(.*)$/, replacement: path.resolve(import.meta.dirname, 'node_modules/zustand/$1') },
+        { find: /^lucide-react$/, replacement: path.resolve(import.meta.dirname, 'node_modules/lucide-react') },
+        { find: /^lucide-react\/(.*)$/, replacement: path.resolve(import.meta.dirname, 'node_modules/lucide-react/$1') },
       ],
-      dedupe: ['react', 'react-dom', 'zustand'],
+      dedupe: ['react', 'react-dom', 'zustand', 'lucide-react'],
     },
     server: {
       port,

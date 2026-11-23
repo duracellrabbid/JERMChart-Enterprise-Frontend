@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
 import { ShieldCheck } from 'lucide-react';
+import { ThemeToggle } from '@client/components/common/ThemeToggle';
 import { useSuperAdminStore } from './store/useSuperAdminStore';
 import { SuperAdminLoginCard } from './components/auth/SuperAdminLoginCard';
 import { SuperAdminVerifyEmailCard } from './components/auth/SuperAdminVerifyEmailCard';
@@ -77,24 +78,27 @@ export const SuperAdminApp: React.FC = () => {
   };
 
   return (
-    <div className="flex min-h-screen w-full items-center justify-center bg-[#07090e] px-4 py-12 text-slate-100">
-      <div className="w-full max-w-md rounded-sm border border-[#1e2638] bg-[#0c1017] p-8 shadow-2xl">
+    <div className="relative flex min-h-screen w-full items-center justify-center bg-surface-bg px-4 py-12 text-text-primary">
+      <div className="absolute top-4 right-4">
+        <ThemeToggle />
+      </div>
+      <div className="w-full max-w-md rounded-sm border border-border-subtle bg-surface-panel p-8 shadow-2xl">
         <div className="mb-8 flex flex-col items-center text-center">
-          <div className="mb-3.5 flex h-12 w-12 items-center justify-center rounded-sm border border-amber-600/50 bg-[#16120c] text-amber-500 shadow-inner">
+          <div className="mb-3.5 flex h-12 w-12 items-center justify-center rounded-sm border border-amber-300 bg-amber-50 text-amber-700 shadow-inner dark:border-amber-600/50 dark:bg-[#16120c] dark:text-amber-500">
             <ShieldCheck className="h-6 w-6" />
           </div>
-          <h1 className="font-chancery text-xl font-bold tracking-tight text-slate-100">
+          <h1 className="font-chancery text-xl font-bold tracking-tight text-text-primary">
             JERMChart Platform Administration
           </h1>
-          <p className="mt-1 text-xs text-slate-400">
+          <p className="mt-1 text-xs text-text-muted">
             Hardware-Isolated Governance & Dual-Control Operations
           </p>
         </div>
 
         {renderCard()}
 
-        <div className="mt-8 border-t border-[#1e2638] pt-4 text-center">
-          <p className="text-[11px] text-slate-500">
+        <div className="mt-8 border-t border-border-subtle pt-4 text-center">
+          <p className="text-[11px] text-text-dim">
             Protected by AAL3 Multi-Factor Authentication. Unauthorized access attempts are immutably logged.
           </p>
         </div>

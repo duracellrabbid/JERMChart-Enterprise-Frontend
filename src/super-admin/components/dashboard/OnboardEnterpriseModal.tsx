@@ -140,20 +140,20 @@ export const OnboardEnterpriseModal: React.FC<OnboardEnterpriseModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="onboard-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
     >
-      <div className="w-full max-w-lg rounded-sm border border-[#1e2638] bg-[#0c1017] p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
-        <div className="mb-4 flex items-center justify-between border-b border-[#1e2638] pb-3">
+      <div className="w-full max-w-lg rounded-sm border border-border-subtle bg-surface-panel p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
+        <div className="mb-4 flex items-center justify-between border-b border-border-subtle pb-3">
           <div className="flex items-center gap-2">
-            <Building2 className="h-5 w-5 text-amber-500" />
-            <h2 id="onboard-modal-title" className="font-chancery text-base font-semibold text-slate-100">
+            <Building2 className="h-5 w-5 text-accent-primary" />
+            <h2 id="onboard-modal-title" className="font-chancery text-base font-semibold text-text-primary">
               Stage New Enterprise Onboarding
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="cursor-pointer text-slate-400 hover:text-slate-200"
+            className="cursor-pointer text-text-muted hover:text-text-primary"
             aria-label="Close"
           >
             <X className="h-4 w-4" />
@@ -163,7 +163,7 @@ export const OnboardEnterpriseModal: React.FC<OnboardEnterpriseModalProps> = ({
         <form onSubmit={handleSubmit} className="space-y-3.5">
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label htmlFor="ent-name" className="mb-1 block text-xs font-medium text-slate-300">
+              <label htmlFor="ent-name" className="mb-1 block text-xs font-medium text-text-muted">
                 Enterprise Legal Name
               </label>
               <input
@@ -171,11 +171,11 @@ export const OnboardEnterpriseModal: React.FC<OnboardEnterpriseModalProps> = ({
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 required
-                className="w-full rounded-sm border border-[#1e2638] bg-[#07090e] px-2.5 py-1.5 text-xs text-slate-100 focus:border-amber-500 focus:outline-none"
+                className="w-full rounded-sm border border-border-strong bg-surface-bg px-2.5 py-1.5 text-xs text-text-primary focus:border-accent-primary focus:outline-none"
               />
             </div>
             <div>
-              <label htmlFor="ent-domain" className="mb-1 block text-xs font-medium text-slate-300">
+              <label htmlFor="ent-domain" className="mb-1 block text-xs font-medium text-text-muted">
                 Corporate Email Domain
               </label>
               <input
@@ -184,12 +184,12 @@ export const OnboardEnterpriseModal: React.FC<OnboardEnterpriseModalProps> = ({
                 onChange={(e) => setDomain(e.target.value)}
                 placeholder="acmefiduciary.com"
                 required
-                className={`w-full rounded-sm border bg-[#07090e] px-2.5 py-1.5 text-xs text-slate-100 focus:outline-none ${
-                  isPublicDomain ? 'border-rose-700 focus:border-rose-500' : 'border-[#1e2638] focus:border-amber-500'
+                className={`w-full rounded-sm border bg-surface-bg px-2.5 py-1.5 text-xs text-text-primary placeholder:text-text-dim focus:outline-none ${
+                  isPublicDomain ? 'border-rose-600 focus:border-rose-500' : 'border-border-strong focus:border-accent-primary'
                 }`}
               />
               {isPublicDomain && (
-                <p className="mt-1 flex items-center gap-1 text-[11px] text-rose-400">
+                <p className="mt-1 flex items-center gap-1 text-[11px] text-rose-700 dark:text-rose-400">
                   <ShieldAlert className="h-3 w-3 shrink-0" />
                   <span>Public consumer email domains cannot be registered.</span>
                 </p>
@@ -198,7 +198,7 @@ export const OnboardEnterpriseModal: React.FC<OnboardEnterpriseModalProps> = ({
           </div>
 
           <div>
-            <label htmlFor="ent-op-address" className="mb-1 block text-xs font-medium text-slate-300">
+            <label htmlFor="ent-op-address" className="mb-1 block text-xs font-medium text-text-muted">
               Operating Address
             </label>
             <input
@@ -206,13 +206,13 @@ export const OnboardEnterpriseModal: React.FC<OnboardEnterpriseModalProps> = ({
               value={operatingAddress}
               onChange={(e) => setOperatingAddress(e.target.value)}
               required
-              className="w-full rounded-sm border border-[#1e2638] bg-[#07090e] px-2.5 py-1.5 text-xs text-slate-100 focus:border-amber-500 focus:outline-none"
+              className="w-full rounded-sm border border-border-strong bg-surface-bg px-2.5 py-1.5 text-xs text-text-primary focus:border-accent-primary focus:outline-none"
             />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label htmlFor="ent-bill-address" className="mb-1 block text-xs font-medium text-slate-300">
+              <label htmlFor="ent-bill-address" className="mb-1 block text-xs font-medium text-text-muted">
                 Billing Address
               </label>
               <input
@@ -220,11 +220,11 @@ export const OnboardEnterpriseModal: React.FC<OnboardEnterpriseModalProps> = ({
                 value={billingAddress}
                 onChange={(e) => setBillingAddress(e.target.value)}
                 required
-                className="w-full rounded-sm border border-[#1e2638] bg-[#07090e] px-2.5 py-1.5 text-xs text-slate-100 focus:border-amber-500 focus:outline-none"
+                className="w-full rounded-sm border border-border-strong bg-surface-bg px-2.5 py-1.5 text-xs text-text-primary focus:border-accent-primary focus:outline-none"
               />
             </div>
             <div>
-              <label htmlFor="ent-bill-email" className="mb-1 block text-xs font-medium text-slate-300">
+              <label htmlFor="ent-bill-email" className="mb-1 block text-xs font-medium text-text-muted">
                 Billing Email
               </label>
               <input
@@ -233,14 +233,14 @@ export const OnboardEnterpriseModal: React.FC<OnboardEnterpriseModalProps> = ({
                 value={billingEmail}
                 onChange={(e) => setBillingEmail(e.target.value)}
                 required
-                className="w-full rounded-sm border border-[#1e2638] bg-[#07090e] px-2.5 py-1.5 text-xs text-slate-100 focus:border-amber-500 focus:outline-none"
+                className="w-full rounded-sm border border-border-strong bg-surface-bg px-2.5 py-1.5 text-xs text-text-primary focus:border-accent-primary focus:outline-none"
               />
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3 border-t border-[#1e2638] pt-2.5">
+          <div className="grid grid-cols-2 gap-3 border-t border-border-subtle pt-2.5">
             <div>
-              <label htmlFor="ent-admin-name" className="mb-1 block text-xs font-medium text-slate-300">
+              <label htmlFor="ent-admin-name" className="mb-1 block text-xs font-medium text-text-muted">
                 Designated Main Admin Name
               </label>
               <input
@@ -248,11 +248,11 @@ export const OnboardEnterpriseModal: React.FC<OnboardEnterpriseModalProps> = ({
                 value={mainAdminName}
                 onChange={(e) => setMainAdminName(e.target.value)}
                 required
-                className="w-full rounded-sm border border-[#1e2638] bg-[#07090e] px-2.5 py-1.5 text-xs text-slate-100 focus:border-amber-500 focus:outline-none"
+                className="w-full rounded-sm border border-border-strong bg-surface-bg px-2.5 py-1.5 text-xs text-text-primary focus:border-accent-primary focus:outline-none"
               />
             </div>
             <div>
-              <label htmlFor="ent-admin-email" className="mb-1 block text-xs font-medium text-slate-300">
+              <label htmlFor="ent-admin-email" className="mb-1 block text-xs font-medium text-text-muted">
                 Main Admin Email
               </label>
               <input
@@ -261,20 +261,20 @@ export const OnboardEnterpriseModal: React.FC<OnboardEnterpriseModalProps> = ({
                 value={mainAdminEmail}
                 onChange={(e) => setMainAdminEmail(e.target.value)}
                 required
-                className={`w-full rounded-sm border bg-[#07090e] px-2.5 py-1.5 text-xs text-slate-100 focus:outline-none ${
+                className={`w-full rounded-sm border bg-surface-bg px-2.5 py-1.5 text-xs text-text-primary focus:outline-none ${
                   isAdminEmailPublic || isAdminEmailDomainMismatch
-                    ? 'border-rose-700 focus:border-rose-500'
-                    : 'border-[#1e2638] focus:border-amber-500'
+                    ? 'border-rose-600 focus:border-rose-500'
+                    : 'border-border-strong focus:border-accent-primary'
                 }`}
               />
               {isAdminEmailPublic && (
-                <p className="mt-1 flex items-center gap-1 text-[11px] text-rose-400">
+                <p className="mt-1 flex items-center gap-1 text-[11px] text-rose-700 dark:text-rose-400">
                   <ShieldAlert className="h-3 w-3 shrink-0" />
                   <span>Main Admin Email cannot use a public consumer domain.</span>
                 </p>
               )}
               {!isAdminEmailPublic && isAdminEmailDomainMismatch && (
-                <p className="mt-1 flex items-center gap-1 text-[11px] text-amber-400">
+                <p className="mt-1 flex items-center gap-1 text-[11px] text-amber-800 dark:text-amber-400">
                   <ShieldAlert className="h-3 w-3 shrink-0" />
                   <span>Main Admin Email domain must match corporate domain ({cleanCorporateDomain}).</span>
                 </p>
@@ -283,9 +283,9 @@ export const OnboardEnterpriseModal: React.FC<OnboardEnterpriseModalProps> = ({
           </div>
 
           {isNonProdEnv && (
-            <div className="rounded-sm border border-cyan-800/60 bg-[#091520] p-3 space-y-2">
+            <div className="rounded-sm border border-cyan-300 bg-cyan-50 dark:border-cyan-800/60 dark:bg-[#091520] p-3 space-y-2">
               <div className="flex items-center justify-between">
-                <label htmlFor="ent-dev-dns" className="flex items-center gap-1.5 text-xs font-semibold text-cyan-400">
+                <label htmlFor="ent-dev-dns" className="flex items-center gap-1.5 text-xs font-semibold text-cyan-900 dark:text-cyan-400">
                   <Terminal className="h-3.5 w-3.5" />
                   [Dev / UAT Only] Simulated DNS TXT Record
                 </label>
@@ -293,7 +293,7 @@ export const OnboardEnterpriseModal: React.FC<OnboardEnterpriseModalProps> = ({
                   type="button"
                   disabled={!domain.trim() || isPublicDomain || isAutoFilling}
                   onClick={handleAutoFillDns}
-                  className="flex items-center gap-1 text-[11px] font-medium text-cyan-300 hover:text-cyan-200 cursor-pointer disabled:opacity-40"
+                  className="flex items-center gap-1 text-[11px] font-medium text-cyan-800 hover:text-cyan-950 dark:text-cyan-300 dark:hover:text-cyan-200 cursor-pointer disabled:opacity-40"
                 >
                   <Wand2 className="h-3 w-3" />
                   <span>{isAutoFilling ? 'Deriving...' : 'Auto-fill Valid Token'}</span>
@@ -306,16 +306,16 @@ export const OnboardEnterpriseModal: React.FC<OnboardEnterpriseModalProps> = ({
                 onChange={(e) => setDevMockDnsRecord(e.target.value)}
                 placeholder="Paste mock DNS record (e.g. jermchart-verification=...)"
                 required
-                className="w-full rounded-sm border border-cyan-900 bg-[#050b12] p-2 font-mono text-xs text-cyan-200 focus:border-cyan-400 focus:outline-none"
+                className="w-full rounded-sm border border-cyan-300 bg-surface-bg p-2 font-mono text-xs text-cyan-950 dark:border-cyan-900 dark:bg-[#050b12] dark:text-cyan-200 focus:border-cyan-500 focus:outline-none"
               />
-              <p className="text-[11px] text-cyan-400/80">
+              <p className="text-[11px] text-cyan-800 dark:text-cyan-400/80">
                 Non-production simulation: The backend verifies against this string instead of querying external DNS servers.
               </p>
             </div>
           )}
 
-          <div className="rounded-sm border border-amber-800/60 bg-[#16120c] p-3">
-            <label htmlFor="ent-totp" className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-amber-400">
+          <div className="rounded-sm border border-amber-300 bg-amber-50 dark:border-amber-800/60 dark:bg-[#16120c] p-3">
+            <label htmlFor="ent-totp" className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-amber-900 dark:text-amber-400">
               <KeyRound className="h-3.5 w-3.5" />
               Super Admin TOTP Authorization
             </label>
@@ -327,16 +327,16 @@ export const OnboardEnterpriseModal: React.FC<OnboardEnterpriseModalProps> = ({
               onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, ''))}
               placeholder="000000"
               required
-              className="w-full rounded-sm border border-[#1e2638] bg-[#07090e] px-3 py-1.5 font-mono text-sm tracking-widest text-slate-100 focus:border-amber-500 focus:outline-none"
+              className="w-full rounded-sm border border-border-strong bg-surface-bg px-3 py-1.5 font-mono text-sm tracking-widest text-text-primary focus:border-accent-primary focus:outline-none"
             />
-            <p className="mt-1 text-[11px] text-slate-400">
+            <p className="mt-1 text-[11px] text-text-muted">
               Maker-checker protocol requires Super Admin TOTP to initiate enterprise onboarding.
             </p>
           </div>
 
           {errorMessage && (
-            <div role="alert" className="flex items-start gap-1.5 rounded-sm border border-rose-800 bg-rose-950/40 p-2 text-xs text-rose-300">
-              <ShieldAlert className="h-4 w-4 shrink-0 text-rose-400 mt-0.5" />
+            <div role="alert" className="flex items-start gap-1.5 rounded-sm border border-rose-300 bg-rose-50 p-2 text-xs text-rose-800 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-300">
+              <ShieldAlert className="h-4 w-4 shrink-0 text-rose-700 dark:text-rose-400 mt-0.5" />
               <span>{errorMessage}</span>
             </div>
           )}
@@ -346,14 +346,14 @@ export const OnboardEnterpriseModal: React.FC<OnboardEnterpriseModalProps> = ({
               type="button"
               onClick={onClose}
               disabled={isLoading}
-              className="cursor-pointer rounded-sm border border-[#1e2638] px-3 py-1.5 text-xs text-slate-300 hover:bg-[#1e2638]"
+              className="cursor-pointer rounded-sm border border-border-subtle px-3 py-1.5 text-xs text-text-muted hover:bg-surface-hover hover:text-text-primary"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={isLoading || totpCode.length !== 6 || isSubmitDisabled}
-              className="cursor-pointer rounded-sm bg-amber-600 px-4 py-1.5 text-xs font-semibold text-[#07090e] hover:bg-amber-500 disabled:opacity-50"
+              className="cursor-pointer rounded-sm bg-accent-primary px-4 py-1.5 text-xs font-semibold text-accent-primary-fg hover:bg-accent-primary-hover disabled:opacity-50"
             >
               {isLoading ? 'Staging...' : 'Stage Enterprise Onboarding'}
             </button>
