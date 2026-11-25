@@ -196,7 +196,7 @@ export async function listEnterpriseAdmins(
   enterpriseId: string
 ): Promise<{ users: EnterpriseAdminRosterItem[]; admin_count: number; masked_users_count: number }> {
   return superAdminFetch<{ users: EnterpriseAdminRosterItem[]; admin_count: number; masked_users_count: number }>(
-    `/api/v1/users?enterprise_id=${encodeURIComponent(enterpriseId)}`
+    `/api/v1/super-admin/enterprises/${encodeURIComponent(enterpriseId)}/users`
   );
 }
 

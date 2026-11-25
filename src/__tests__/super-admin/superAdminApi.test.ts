@@ -387,7 +387,7 @@ describe('superAdminApi client service', () => {
 
     expect(global.fetch).toHaveBeenCalledWith('/api/v1/super-admin/auth/totp/rotate/start', expect.any(Object));
     expect(global.fetch).toHaveBeenCalledWith('/api/v1/super-admin/auth/totp/rotate/confirm', expect.any(Object));
-    expect(global.fetch).toHaveBeenCalledWith('/api/v1/users?enterprise_id=ent-1', expect.any(Object));
+    expect(global.fetch).toHaveBeenCalledWith('/api/v1/super-admin/enterprises/ent-1/users', expect.any(Object));
     expect(global.fetch).toHaveBeenCalledWith(
       '/api/v1/super-admin/enterprises/ent-1/admins/u-1/mfa-reset',
       expect.any(Object)
