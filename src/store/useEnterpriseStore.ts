@@ -17,6 +17,7 @@ import type {
   TotpVerifyResponse,
 } from '../types/enterprise';
 import * as enterpriseApi from '../services/enterpriseApi';
+import { useFeatureFlagsStore } from './useFeatureFlagsStore';
 
 export interface EnterpriseState {
   // State
@@ -122,7 +123,10 @@ export const useEnterpriseStore = create<EnterpriseState>((set, get) => ({
       activeChartData: chartId === null ? null : state.activeChartData,
     })),
 
-  reset: () => set({ ...initialState }),
+  reset: () => {
+    set({ ...initialState });
+    useFeatureFlagsStore.getState().resetFeatureFlags();
+  },
 
   checkSession: async () => {
     set({ isLoading: true, error: null });
@@ -134,6 +138,7 @@ export const useEnterpriseStore = create<EnterpriseState>((set, get) => ({
         isLoading: false,
       });
       void get().fetchMfaStatus();
+      void useFeatureFlagsStore.getState().loadFeatureFlags();
     } catch {
       set({
         currentUser: null,
@@ -141,6 +146,7 @@ export const useEnterpriseStore = create<EnterpriseState>((set, get) => ({
         sessionState: 'unauthenticated',
         isLoading: false,
       });
+      useFeatureFlagsStore.getState().resetFeatureFlags();
     }
   },
 
@@ -196,11 +202,13 @@ export const useEnterpriseStore = create<EnterpriseState>((set, get) => ({
     }
   },
 
-  completeMfaEnrollment: () =>
+  completeMfaEnrollment: () => {
     set({
       sessionState: 'aal2_authenticated',
       mfaEnrolled: true,
-    }),
+    });
+    void useFeatureFlagsStore.getState().loadFeatureFlags();
+  },
 
   verifyTotp: async (code: string) => {
     set({ isLoading: true, error: null });
@@ -214,6 +222,9 @@ export const useEnterpriseStore = create<EnterpriseState>((set, get) => ({
         currentUser: user,
         isLoading: false,
       });
+      if (!hasBackupCodesToReveal) {
+        void useFeatureFlagsStore.getState().loadFeatureFlags();
+      }
       return res;
     } catch (err) {
       const message = extractErrorMessage(err, 'Invalid verification code');
@@ -228,6 +239,7 @@ export const useEnterpriseStore = create<EnterpriseState>((set, get) => ({
       await enterpriseApi.logout();
     } finally {
       set({ ...initialState });
+      useFeatureFlagsStore.getState().resetFeatureFlags();
     }
   },
 
