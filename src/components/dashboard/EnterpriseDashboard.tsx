@@ -18,16 +18,23 @@ import {
   Loader2,
   Cpu,
   ShieldCheck,
+  FolderLock,
+  BookOpen,
 } from 'lucide-react';
 import type { ChartSummaryItem, EnterpriseUser } from '../../types/enterprise';
 import { ThemeToggle } from '@client/components/common/ThemeToggle';
 import { useEnterpriseStore } from '../../store/useEnterpriseStore';
+import { FeatureGate } from '../common/FeatureGate';
 import { useAccessibleModal } from '../common/useAccessibleModal';
 import { VaultLoadingOverlay } from '../common/VaultLoadingOverlay';
 import { AdminTeamModal } from './AdminTeamModal';
 import { ManageChartAccessModal } from './ManageChartAccessModal';
 import { AdminLlmConfigModal } from './AdminLlmConfigModal';
 import { AccountSecurityModal } from './AccountSecurityModal';
+import { TrustWorkspaceView } from '../docstore/TrustWorkspaceView';
+import { AdminReferenceLibraryView } from '../docstore/AdminReferenceLibraryView';
+
+type DashboardTab = 'charts' | 'trust_vault' | 'reference_library';
 
 interface DashboardHeaderProps {
   currentUser: EnterpriseUser | null;
@@ -452,6 +459,127 @@ const ChartTableRow: React.FC<ChartTableRowProps> = ({
   );
 };
 
+interface DashboardNavTabsProps {
+  activeTab: DashboardTab;
+  onSelectTab: (tab: DashboardTab) => void;
+}
+
+const DashboardNavTabs: React.FC<DashboardNavTabsProps> = ({ activeTab, onSelectTab }) => {
+  const tabStyle = (tab: DashboardTab) =>
+    `inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-sm border transition cursor-pointer ${
+      activeTab === tab
+        ? 'bg-accent-primary text-accent-primary-fg border-accent-primary'
+        : 'bg-surface-panel text-text-muted hover:text-text-primary border-border-subtle hover:bg-surface-hover'
+    }`;
+
+  return (
+    <nav aria-label="Workspace sections" className="flex items-center gap-2 mb-6">
+      <button
+        type="button"
+        onClick={() => onSelectTab('charts')}
+        className={tabStyle('charts')}
+      >
+        <FileSpreadsheet className="w-3.5 h-3.5" />
+        <span>Structure Charts</span>
+      </button>
+      <button
+        type="button"
+        onClick={() => onSelectTab('trust_vault')}
+        className={tabStyle('trust_vault')}
+      >
+        <FolderLock className="w-3.5 h-3.5" />
+        <span>Trust Vault</span>
+      </button>
+      <button
+        type="button"
+        onClick={() => onSelectTab('reference_library')}
+        className={tabStyle('reference_library')}
+      >
+        <BookOpen className="w-3.5 h-3.5" />
+        <span>Reference Library</span>
+      </button>
+    </nav>
+  );
+};
+
+interface ChartsSectionProps {
+  charts: ChartSummaryItem[];
+  isAdmin: boolean;
+  adminCount: number;
+  loadingChart: ChartSummaryItem | null;
+  onOpenCreate: () => void;
+  onOpenTeam: () => void;
+  onOpenLlmConfig: () => void;
+  onOpenChart: (chart: ChartSummaryItem) => void;
+  onManageAccess: (chart: ChartSummaryItem) => void;
+  onDeleteChart: (chart: ChartSummaryItem) => void;
+}
+
+const ChartsSection: React.FC<ChartsSectionProps> = ({
+  charts,
+  isAdmin,
+  adminCount,
+  loadingChart,
+  onOpenCreate,
+  onOpenTeam,
+  onOpenLlmConfig,
+  onOpenChart,
+  onManageAccess,
+  onDeleteChart,
+}) => {
+  return (
+    <>
+      <DashboardActionBar
+        isAdmin={isAdmin}
+        adminCount={adminCount}
+        onOpenCreate={onOpenCreate}
+        onOpenTeam={onOpenTeam}
+        onOpenLlmConfig={onOpenLlmConfig}
+      />
+
+      {charts.length === 0 ? (
+        <div className="text-center py-16 border border-dashed border-border-subtle rounded-sm bg-surface-panel/50">
+          <FileSpreadsheet className="w-12 h-12 text-text-dim mx-auto mb-3" />
+          <h3 className="text-sm font-semibold text-text-primary font-chancery">No structure charts found</h3>
+          <p className="text-xs text-text-muted mt-1">
+            {isAdmin
+              ? 'Create your first fiduciary structure chart using the button above.'
+              : 'No structure charts are currently assigned to your account.'}
+          </p>
+        </div>
+      ) : (
+        <div className="border border-border-subtle rounded-sm overflow-hidden bg-surface-panel shadow-xl">
+          <table className="w-full text-left border-collapse">
+            <thead>
+              <tr className="bg-surface-card border-b border-border-subtle text-text-muted text-xs font-semibold uppercase tracking-wider">
+                <th className="px-5 py-3">Structure Title</th>
+                <th className="px-5 py-3">Effective Date</th>
+                <th className="px-5 py-3">Entities</th>
+                <th className="px-5 py-3">Version</th>
+                <th className="px-5 py-3">Permission</th>
+                <th className="px-5 py-3 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {charts.map((c) => (
+                <ChartTableRow
+                  key={c.id}
+                  chart={c}
+                  isAdmin={isAdmin}
+                  isLoading={loadingChart?.id === c.id}
+                  onOpenChart={onOpenChart}
+                  onManageAccess={onManageAccess}
+                  onDeleteChart={onDeleteChart}
+                />
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </>
+  );
+};
+
 export const EnterpriseDashboard: React.FC = () => {
   const currentUser = useEnterpriseStore((state) => state.currentUser);
   const mfaStatus = useEnterpriseStore((state) => state.mfaStatus);
@@ -468,6 +596,7 @@ export const EnterpriseDashboard: React.FC = () => {
   const openChart = useEnterpriseStore((state) => state.openChart);
   const logout = useEnterpriseStore((state) => state.logout);
 
+  const [activeTab, setActiveTab] = useState<DashboardTab>('charts');
   const [isTeamModalOpen, setIsTeamModalOpen] = useState(false);
   const [isLlmConfigModalOpen, setIsLlmConfigModalOpen] = useState(false);
   const [isSecurityModalOpen, setIsSecurityModalOpen] = useState(false);
@@ -559,52 +688,35 @@ export const EnterpriseDashboard: React.FC = () => {
           </div>
         )}
 
-        <DashboardActionBar
-          isAdmin={isAdmin}
-          adminCount={adminCount}
-          onOpenCreate={() => setIsCreateModalOpen(true)}
-          onOpenTeam={() => setIsTeamModalOpen(true)}
-          onOpenLlmConfig={() => setIsLlmConfigModalOpen(true)}
-        />
+        <FeatureGate feature="docstore">
+          <DashboardNavTabs activeTab={activeTab} onSelectTab={setActiveTab} />
+        </FeatureGate>
 
-        {charts.length === 0 ? (
-          <div className="text-center py-16 border border-dashed border-border-subtle rounded-sm bg-surface-panel/50">
-            <FileSpreadsheet className="w-12 h-12 text-text-dim mx-auto mb-3" />
-            <h3 className="text-sm font-semibold text-text-primary font-chancery">No structure charts found</h3>
-            <p className="text-xs text-text-muted mt-1">
-              {isAdmin
-                ? 'Create your first fiduciary structure chart using the button above.'
-                : 'No structure charts are currently assigned to your account.'}
-            </p>
-          </div>
-        ) : (
-          <div className="border border-border-subtle rounded-sm overflow-hidden bg-surface-panel shadow-xl">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="bg-surface-card border-b border-border-subtle text-text-muted text-xs font-semibold uppercase tracking-wider">
-                  <th className="px-5 py-3">Structure Title</th>
-                  <th className="px-5 py-3">Effective Date</th>
-                  <th className="px-5 py-3">Entities</th>
-                  <th className="px-5 py-3">Version</th>
-                  <th className="px-5 py-3">Permission</th>
-                  <th className="px-5 py-3 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {charts.map((c) => (
-                  <ChartTableRow
-                    key={c.id}
-                    chart={c}
-                    isAdmin={isAdmin}
-                    isLoading={loadingChart?.id === c.id}
-                    onOpenChart={handleOpenChart}
-                    onManageAccess={(chart) => setAccessChart(chart)}
-                    onDeleteChart={(chart) => setDeleteTargetChart(chart)}
-                  />
-                ))}
-              </tbody>
-            </table>
-          </div>
+        {activeTab === 'charts' && (
+          <ChartsSection
+            charts={charts}
+            isAdmin={isAdmin}
+            adminCount={adminCount}
+            loadingChart={loadingChart}
+            onOpenCreate={() => setIsCreateModalOpen(true)}
+            onOpenTeam={() => setIsTeamModalOpen(true)}
+            onOpenLlmConfig={() => setIsLlmConfigModalOpen(true)}
+            onOpenChart={handleOpenChart}
+            onManageAccess={(chart) => setAccessChart(chart)}
+            onDeleteChart={(chart) => setDeleteTargetChart(chart)}
+          />
+        )}
+
+        {activeTab === 'trust_vault' && (
+          <FeatureGate feature="docstore">
+            <TrustWorkspaceView />
+          </FeatureGate>
+        )}
+
+        {activeTab === 'reference_library' && (
+          <FeatureGate feature="docstore">
+            <AdminReferenceLibraryView />
+          </FeatureGate>
         )}
       </main>
 
