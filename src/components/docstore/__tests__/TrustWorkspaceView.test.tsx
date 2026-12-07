@@ -1,3 +1,4 @@
+import React from 'react';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import * as pdfjsLib from 'pdfjs-dist';
@@ -346,6 +347,7 @@ describe('TrustWorkspaceView, DocumentUploadDrawer & AdminReferenceLibraryView (
 
     it('handles upload drawer, preview viewer, and delete in AdminReferenceLibraryView', async () => {
       vi.mocked(docstoreApi.uploadReferenceDocument).mockResolvedValue(refDoc);
+      vi.mocked(docstoreApi.listReferenceDocuments).mockResolvedValue([refDoc]);
       vi.mocked(docstoreApi.deleteReferenceDocument).mockResolvedValue(undefined);
       vi.mocked(docstoreApi.fetchDocumentContentBlob).mockResolvedValue(
         new Blob(['%PDF'], { type: 'application/pdf' })
@@ -354,11 +356,23 @@ describe('TrustWorkspaceView, DocumentUploadDrawer & AdminReferenceLibraryView (
       useEnterpriseStore.setState({ currentUser: adminUser });
       useDocStore.setState({ referenceDocuments: [refDoc] });
 
-      render(<AdminReferenceLibraryView />);
+      render(
+        <React.StrictMode>
+          <AdminReferenceLibraryView />
+        </React.StrictMode>
+      );
 
       fireEvent.click(screen.getByRole('button', { name: /upload reference document/i }));
       expect(screen.getByRole('dialog')).toBeInTheDocument();
-      fireEvent.click(screen.getByRole('button', { name: /close upload drawer/i }));
+      const file = new File(['%PDF-1.4'], 'ref.pdf', { type: 'application/pdf' });
+      fireEvent.change(screen.getByLabelText(/document file/i), { target: { files: [file] } });
+      fireEvent.change(screen.getByLabelText(/title/i), { target: { value: 'New Ref' } });
+      fireEvent.change(screen.getByLabelText(/document family/i), { target: { value: 'general' } });
+      fireEvent.change(screen.getByLabelText(/effective date/i), { target: { value: '2026-08-01' } });
+      fireEvent.click(screen.getByRole('button', { name: /^upload$/i }));
+      await waitFor(() => {
+        expect(docstoreApi.uploadReferenceDocument).toHaveBeenCalledTimes(1);
+      });
 
       fireEvent.click(screen.getByRole('button', { name: /preview/i }));
       expect(screen.getByRole('dialog')).toBeInTheDocument();
@@ -373,7 +387,23 @@ describe('TrustWorkspaceView, DocumentUploadDrawer & AdminReferenceLibraryView (
 
   describe('TrustWorkspaceView Trust Creation, Upload & Preview + FeatureGate Integration', () => {
     it('allows admin to create a trust and open upload/preview drawers', async () => {
+      const supersededDoc: DocstoreDocument = {
+        ...docTrustRo,
+        id: 'doc_sup_1',
+        title: 'Old Settlement Deed',
+        status: 'SUPERSEDED',
+      };
+      const activeDoc: DocstoreDocument = {
+        ...docTrustRo,
+        id: 'doc_act_2',
+        title: 'Active Restated Deed',
+        version: 2,
+        supersedes_doc_id: 'doc_sup_1',
+        status: 'ACTIVE',
+      };
       vi.mocked(docstoreApi.createTrust).mockResolvedValue(readWriteTrust);
+      vi.mocked(docstoreApi.uploadTrustDocument).mockResolvedValue(activeDoc);
+      vi.mocked(docstoreApi.listTrustDocuments).mockResolvedValue([supersededDoc, activeDoc]);
       vi.mocked(docstoreApi.fetchDocumentContentBlob).mockResolvedValue(
         new Blob(['%PDF'], { type: 'application/pdf' })
       );
@@ -381,10 +411,14 @@ describe('TrustWorkspaceView, DocumentUploadDrawer & AdminReferenceLibraryView (
       useDocStore.setState({
         trusts: [readOnlyTrust],
         selectedTrustId: 'trust_ro',
-        trustDocuments: [docTrustRo],
+        trustDocuments: [supersededDoc, activeDoc],
       });
 
-      render(<TrustWorkspaceView />);
+      render(
+        <React.StrictMode>
+          <TrustWorkspaceView />
+        </React.StrictMode>
+      );
 
       fireEvent.click(screen.getByRole('button', { name: /new trust/i }));
       fireEvent.change(screen.getByLabelText(/new trust name/i), {
@@ -398,17 +432,29 @@ describe('TrustWorkspaceView, DocumentUploadDrawer & AdminReferenceLibraryView (
 
       fireEvent.click(screen.getByRole('button', { name: /upload document/i }));
       expect(screen.getByRole('dialog')).toBeInTheDocument();
-      fireEvent.click(screen.getByRole('button', { name: /close upload drawer/i }));
+      const file = new File(['%PDF-1.4'], 'trust.pdf', { type: 'application/pdf' });
+      fireEvent.change(screen.getByLabelText(/document file/i), { target: { files: [file] } });
+      fireEvent.change(screen.getByLabelText(/title/i), { target: { value: 'Uploaded Trust Doc' } });
+      fireEvent.change(screen.getByLabelText(/document family/i), { target: { value: 'trust_deed' } });
+      fireEvent.change(screen.getByLabelText(/effective date/i), { target: { value: '2026-08-01' } });
+      fireEvent.click(screen.getByRole('button', { name: /^upload$/i }));
+      await waitFor(() => {
+        expect(docstoreApi.uploadTrustDocument).toHaveBeenCalledWith('trust_rw', expect.any(FormData));
+      });
 
       fireEvent.click(screen.getByRole('button', { name: /meridian family trust/i }));
       await waitFor(() => {
-        expect(screen.getByRole('button', { name: /preview/i })).toBeInTheDocument();
+        expect(screen.getAllByRole('button', { name: /preview/i }).length).toBeGreaterThan(0);
       });
 
-      fireEvent.click(screen.getByRole('button', { name: /preview/i }));
+      fireEvent.click(screen.getAllByRole('button', { name: /preview/i })[0]);
       await waitFor(() => {
         expect(docstoreApi.getDocumentLineage).toHaveBeenCalled();
       });
+
+      fireEvent.click(screen.getByRole('button', { name: /jump to governing document/i }));
+      expect(screen.getByRole('heading', { name: 'Active Restated Deed' })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: /close viewer/i }));
     });
 
     it('gates Trust Vault and Reference Library tabs in EnterpriseDashboard behind FeatureGate docstore', async () => {
@@ -455,6 +501,178 @@ describe('TrustWorkspaceView, DocumentUploadDrawer & AdminReferenceLibraryView (
       await waitFor(() => {
         expect(docstoreApi.listReferenceDocuments).toHaveBeenCalled();
       });
+
+      fireEvent.click(screen.getByRole('button', { name: /structure charts/i }));
+      expect(screen.getByRole('heading', { name: 'Structure Charts' })).toBeInTheDocument();
+    });
+  });
+
+  describe('Edge Cases, Error Handling & Empty States (100% Coverage)', () => {
+    it('does not redundantly re-fetch when deleting the last trust or reference document', async () => {
+      vi.mocked(docstoreApi.deleteTrustDocument).mockResolvedValue(undefined);
+      vi.mocked(docstoreApi.deleteReferenceDocument).mockResolvedValue(undefined);
+      useEnterpriseStore.setState({ currentUser: adminUser });
+      useDocStore.setState({
+        trusts: [readWriteTrust],
+        selectedTrustId: 'trust_rw',
+        trustDocuments: [docOtherTrust],
+        referenceDocuments: [refDoc],
+      });
+
+      const { unmount } = render(<TrustWorkspaceView />);
+      fireEvent.click(screen.getByRole('button', { name: /delete/i }));
+      await waitFor(() => {
+        expect(useDocStore.getState().trustDocuments).toEqual([]);
+      });
+      expect(docstoreApi.listTrusts).not.toHaveBeenCalled();
+      expect(docstoreApi.listTrustDocuments).not.toHaveBeenCalled();
+      unmount();
+
+      render(<AdminReferenceLibraryView />);
+      fireEvent.click(screen.getByRole('button', { name: /delete/i }));
+      await waitFor(() => {
+        expect(useDocStore.getState().referenceDocuments).toEqual([]);
+      });
+      expect(docstoreApi.listReferenceDocuments).not.toHaveBeenCalled();
+    });
+
+    it('renders store errors, SUPERSEDED status badge, null effective_date fallback, and empty states', async () => {
+      vi.mocked(docstoreApi.createTrust).mockRejectedValue(new Error('TRUST_CREATE_FAILED'));
+      vi.mocked(docstoreApi.deleteTrustDocument).mockRejectedValue(new Error('DOC_DELETE_FAILED'));
+      vi.mocked(docstoreApi.deleteReferenceDocument).mockRejectedValue(new Error('REF_DELETE_FAILED'));
+
+      const supersededTrustDoc: DocstoreDocument = {
+        ...docTrustRo,
+        id: 'doc_sup',
+        status: 'SUPERSEDED',
+        effective_date: null,
+      };
+      const nullDateRefDoc: DocstoreDocument = {
+        ...refDoc,
+        effective_date: null,
+      };
+
+      useEnterpriseStore.setState({ currentUser: adminUser });
+      useDocStore.setState({
+        trusts: [readOnlyTrust],
+        selectedTrustId: 'trust_ro',
+        trustDocuments: [supersededTrustDoc],
+        referenceDocuments: [nullDateRefDoc],
+        error: 'STORE_BANNER_ERR',
+      });
+
+      const { unmount } = render(<TrustWorkspaceView />);
+      expect(screen.getByText('STORE_BANNER_ERR')).toBeInTheDocument();
+      expect(screen.getByText('SUPERSEDED')).toBeInTheDocument();
+      expect(screen.getByText('—')).toBeInTheDocument();
+
+      // New trust empty submit guard + error catch
+      fireEvent.click(screen.getByRole('button', { name: /new trust/i }));
+      fireEvent.submit(screen.getByLabelText(/new trust name/i).closest('form')!);
+      expect(docstoreApi.createTrust).not.toHaveBeenCalled();
+
+      fireEvent.change(screen.getByLabelText(/new trust name/i), { target: { value: 'Fail Trust' } });
+      fireEvent.click(screen.getByRole('button', { name: /create trust/i }));
+      await waitFor(() => {
+        expect(docstoreApi.createTrust).toHaveBeenCalled();
+      });
+
+      // Delete failure handled gracefully without unhandled rejection
+      fireEvent.click(screen.getByRole('button', { name: /delete/i }));
+      await waitFor(() => {
+        expect(docstoreApi.deleteTrustDocument).toHaveBeenCalled();
+      });
+      unmount();
+
+      // Empty trust list state
+      useDocStore.setState({ trusts: [], selectedTrustId: null, trustDocuments: [], error: null });
+      const { unmount: unmountEmptyTrusts } = render(<TrustWorkspaceView />);
+      expect(screen.getByText('No trusts assigned.')).toBeInTheDocument();
+      expect(screen.getByText('No documents stored in this trust vault yet.')).toBeInTheDocument();
+      unmountEmptyTrusts();
+
+      // AdminReferenceLibraryView error, null date, delete error, and empty state
+      useDocStore.setState({ referenceDocuments: [nullDateRefDoc], error: 'REF_ERR' });
+      const { unmount: unmountRef } = render(<AdminReferenceLibraryView />);
+      expect(screen.getByText('REF_ERR')).toBeInTheDocument();
+      expect(screen.getByText('—')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: /delete/i }));
+      await waitFor(() => {
+        expect(docstoreApi.deleteReferenceDocument).toHaveBeenCalled();
+      });
+      unmountRef();
+
+      useDocStore.setState({ referenceDocuments: [], error: null });
+      render(<AdminReferenceLibraryView />);
+      expect(screen.getByText('No organization reference documents uploaded yet.')).toBeInTheDocument();
+    });
+
+    it('covers DocumentUploadDrawer jurisdiction, empty supersedes, org reference scoping, and upload errors', async () => {
+      const onUpload = vi
+        .fn()
+        .mockRejectedValueOnce(new Error('UPLOAD_FAILED'))
+        .mockRejectedValueOnce('string-failure')
+        .mockResolvedValueOnce(undefined);
+      const onClose = vi.fn();
+
+      const { rerender } = render(
+        <DocumentUploadDrawer
+          isOpen={false}
+          onClose={onClose}
+          activeTrustId={null}
+          documents={[docTrustRo, refDoc, deletedTrustRoDoc]}
+          onUpload={onUpload}
+        />
+      );
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+      rerender(
+        <DocumentUploadDrawer
+          isOpen={true}
+          onClose={onClose}
+          activeTrustId={null}
+          documents={[docTrustRo, refDoc, deletedTrustRoDoc]}
+          onUpload={onUpload}
+          corpusLabel="Reference Document"
+        />
+      );
+
+      // Org reference scoping should only include refDoc
+      const supersedesSelect = screen.getByLabelText(/supersedes/i);
+      const optionTexts = within(supersedesSelect)
+        .getAllByRole('option')
+        .map((o) => o.textContent);
+      expect(optionTexts).toContain('Jersey Trusts Law 1984 (v1)');
+      expect(optionTexts.some((t) => t?.includes('Original Settlement Deed'))).toBe(false);
+
+      // Invalid form submit early return
+      fireEvent.submit(screen.getByLabelText(/title/i).closest('form')!);
+      expect(onUpload).not.toHaveBeenCalled();
+
+      const file = new File(['%PDF-1.4'], 'law.pdf', { type: 'application/pdf' });
+      fireEvent.change(screen.getByLabelText(/document file/i), { target: { files: [] } });
+      fireEvent.change(screen.getByLabelText(/document file/i), { target: { files: [file] } });
+      fireEvent.change(screen.getByLabelText(/title/i), { target: { value: 'Jersey Law Update' } });
+      fireEvent.change(screen.getByLabelText(/document family/i), { target: { value: 'general' } });
+      fireEvent.change(screen.getByLabelText(/effective date/i), { target: { value: '2026-07-01' } });
+      fireEvent.change(screen.getByLabelText(/jurisdiction/i), { target: { value: 'Jersey' } });
+
+      // First submit: Error rejection
+      fireEvent.click(screen.getByRole('button', { name: /^upload$/i }));
+      expect(await screen.findByText('UPLOAD_FAILED')).toBeInTheDocument();
+
+      // Second submit: non-Error rejection
+      fireEvent.click(screen.getByRole('button', { name: /^upload$/i }));
+      expect(await screen.findByText('Failed to upload document')).toBeInTheDocument();
+
+      // Third submit: success with jurisdiction and without supersedes_doc_id
+      fireEvent.click(screen.getByRole('button', { name: /^upload$/i }));
+      await waitFor(() => {
+        expect(onClose).toHaveBeenCalled();
+      });
+      const submittedForm = onUpload.mock.calls[2][0] as FormData;
+      expect(submittedForm.get('jurisdiction')).toBe('Jersey');
+      expect(submittedForm.get('supersedes_doc_id')).toBeNull();
     });
   });
 });

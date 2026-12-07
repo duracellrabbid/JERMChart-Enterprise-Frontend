@@ -3,7 +3,7 @@
  * Adheres strictly to Rule 4 (cognitive complexity < 15).
  */
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { BookOpen, Eye, FileText, Trash2, Upload } from 'lucide-react';
 import { getReferenceDocumentContentUrl } from '../../services/docstoreApi';
 import { useDocStore } from '../../store/useDocStore';
@@ -75,14 +75,27 @@ export const AdminReferenceLibraryView: React.FC = () => {
 
   const [isUploadOpen, setIsUploadOpen] = useState(false);
   const [previewDoc, setPreviewDoc] = useState<DocstoreDocument | null>(null);
+  const hasLoadedRef = useRef(false);
 
   const isAdmin = currentUser?.role === 'admin';
 
   useEffect(() => {
-    if (referenceDocuments.length === 0) {
+    if (hasLoadedRef.current) {
+      return;
+    }
+    hasLoadedRef.current = true;
+    if (useDocStore.getState().referenceDocuments.length === 0) {
       void loadReferenceDocuments();
     }
-  }, [referenceDocuments.length, loadReferenceDocuments]);
+  }, [loadReferenceDocuments]);
+
+  const handleDelete = async (doc: DocstoreDocument) => {
+    try {
+      await deleteReferenceDocument(doc.id);
+    } catch {
+      // Error captured in useDocStore.error
+    }
+  };
 
   const previewUrl = previewDoc ? getReferenceDocumentContentUrl(previewDoc.id) : null;
 
@@ -141,7 +154,7 @@ export const AdminReferenceLibraryView: React.FC = () => {
                   doc={doc}
                   isAdmin={isAdmin}
                   onPreview={setPreviewDoc}
-                  onDelete={(d) => void deleteReferenceDocument(d.id)}
+                  onDelete={(d) => void handleDelete(d)}
                 />
               ))}
             </tbody>

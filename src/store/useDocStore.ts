@@ -59,12 +59,18 @@ export const useDocStore = create<DocStoreState>((set, get) => ({
     try {
       const trusts = await docstoreApi.listTrusts();
       const currentSelected = get().selectedTrustId;
-      const stillValid = currentSelected && trusts.some((t) => t.id === currentSelected);
+      const stillValid = Boolean(currentSelected && trusts.some((t) => t.id === currentSelected));
+      const nextSelected = stillValid ? currentSelected : (trusts[0]?.id ?? null);
       set({
         trusts,
-        selectedTrustId: stillValid ? currentSelected : null,
+        selectedTrustId: nextSelected,
         loading: false,
       });
+      if (nextSelected) {
+        await get().selectTrust(nextSelected);
+      } else {
+        set({ trustDocuments: [] });
+      }
     } catch (err) {
       set({ loading: false, error: extractError(err, 'Failed to load trusts') });
     }

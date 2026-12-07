@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import * as pdfjsLib from 'pdfjs-dist';
-import { SandboxedDocumentViewer } from '../SandboxedDocumentViewer';
+import { SandboxedDocumentViewer, findGoverningDocument } from '../SandboxedDocumentViewer';
 import type { DocstoreDocument, DocumentLineageNode } from '../../../types/docstore';
 
 vi.mock('pdfjs-dist', () => ({
@@ -307,5 +307,315 @@ describe('SandboxedDocumentViewer (TDD)', () => {
     await waitFor(() => {
       expect(screen.getByText('75%')).toBeInTheDocument();
     });
+  });
+
+  it('covers findGoverningDocument edge cases, PDF parse/render errors, and ArrayBuffer images', async () => {
+    expect(findGoverningDocument(governingDoc, [governingDoc], [])).toBeNull();
+    expect(findGoverningDocument(supersededDoc, [supersededDoc], [])).toBeNull();
+    expect(
+      findGoverningDocument(supersededDoc, [supersededDoc], [
+        {
+          doc_id: 'missing_doc',
+          doc_title: 'Missing',
+          document_family: 'trust_deed',
+          effective_date: '2026-01-01',
+          status: 'ACTIVE',
+          supersedes_doc_id: 'doc_v1',
+        },
+      ])
+    ).toBeNull();
+
+    // Non-Error rejection from loadContent
+    const { rerender } = render(
+      <SandboxedDocumentViewer
+        document={supersededDoc}
+        documents={[supersededDoc]}
+        contentUrl="/api/v1/trusts/trust_1/documents/doc_v1/content"
+        onClose={vi.fn()}
+        loadContent={vi.fn().mockRejectedValue('boom')}
+      />
+    );
+    expect(await screen.findByText('Failed to load document content')).toBeInTheDocument();
+    // Banner renders without jump button when no governing doc exists
+    expect(screen.getByTestId('supersession-banner')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /jump to governing document/i })).not.toBeInTheDocument();
+
+    // Pre-configured workerSrc + PDF parse error
+    (pdfjsLib.GlobalWorkerOptions as any).workerSrc = '/custom-worker.js';
+    vi.mocked(pdfjsLib.getDocument).mockImplementation(
+      () =>
+        ({
+          promise: Promise.reject(new Error('CORRUPT_PDF')),
+          destroy: vi.fn(),
+        }) as any
+    );
+
+    rerender(
+      <SandboxedDocumentViewer
+        document={governingDoc}
+        documents={[governingDoc]}
+        contentUrl="/api/v1/trusts/trust_1/documents/doc_v3/content"
+        onClose={vi.fn()}
+        loadContent={vi.fn().mockResolvedValue(new ArrayBuffer(8))}
+      />
+    );
+    expect(await screen.findByText('CORRUPT_PDF')).toBeInTheDocument();
+
+    // PDF render error
+    vi.mocked(pdfjsLib.getDocument).mockImplementation(
+      () =>
+        ({
+          promise: Promise.resolve({
+            numPages: 1,
+            getPage: vi.fn().mockRejectedValue(new Error('RENDER_FAIL')),
+          }),
+          destroy: vi.fn(),
+        }) as any
+    );
+
+    rerender(
+      <SandboxedDocumentViewer
+        document={{ ...governingDoc, id: 'doc_render_err' }}
+        documents={[governingDoc]}
+        contentUrl="/api/v1/trusts/trust_1/documents/doc_render_err/content"
+        onClose={vi.fn()}
+        loadContent={vi.fn().mockResolvedValue(new ArrayBuffer(8))}
+      />
+    );
+    expect(await screen.findByText('RENDER_FAIL')).toBeInTheDocument();
+
+    // Image from ArrayBuffer
+    const createUrlSpy = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:arraybuffer-img');
+    rerender(
+      <SandboxedDocumentViewer
+        document={pngDoc}
+        documents={[pngDoc]}
+        contentUrl="/api/v1/trusts/trust_1/documents/doc_img/content"
+        onClose={vi.fn()}
+        loadContent={vi.fn().mockResolvedValue(new ArrayBuffer(8))}
+      />
+    );
+    const img = await screen.findByRole('img', { name: /signed execution page/i });
+    expect(img).toHaveAttribute('src', 'blob:arraybuffer-img');
+    expect(createUrlSpy).toHaveBeenCalled();
+
+    // Successful render when canvas.getContext('2d') returns null
+    const renderWithNullCtx = vi.fn().mockReturnValue({ promise: Promise.resolve() });
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    vi.mocked(pdfjsLib.getDocument).mockImplementation(
+      () =>
+        ({
+          promise: Promise.resolve({
+            numPages: 1,
+            getPage: vi.fn().mockResolvedValue({
+              getViewport: () => ({ width: 100, height: 100 }),
+              render: renderWithNullCtx,
+            }),
+          }),
+          destroy: vi.fn(),
+        }) as any
+    );
+    rerender(
+      <SandboxedDocumentViewer
+        document={{ ...governingDoc, id: 'doc_null_ctx' }}
+        documents={[governingDoc]}
+        contentUrl="/api/v1/trusts/trust_1/documents/doc_null_ctx/content"
+        onClose={vi.fn()}
+        loadContent={vi.fn().mockResolvedValue(new ArrayBuffer(8))}
+      />
+    );
+    await waitFor(() => expect(renderWithNullCtx).toHaveBeenCalled());
+
+    // Non-Error PDF parse & render rejections
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    vi.mocked(pdfjsLib.getDocument).mockImplementation(
+      () => ({ promise: Promise.reject('non-error-parse'), destroy: vi.fn() }) as any
+    );
+    rerender(
+      <SandboxedDocumentViewer
+        document={{ ...governingDoc, id: 'doc_parse_str' }}
+        documents={[governingDoc]}
+        contentUrl="/api/v1/trusts/trust_1/documents/doc_parse_str/content"
+        onClose={vi.fn()}
+        loadContent={vi.fn().mockResolvedValue(new ArrayBuffer(8))}
+      />
+    );
+    expect(await screen.findByText('Failed to parse PDF document')).toBeInTheDocument();
+
+    vi.mocked(pdfjsLib.getDocument).mockImplementation(
+      () =>
+        ({
+          promise: Promise.resolve({
+            numPages: 1,
+            getPage: vi.fn().mockRejectedValue('non-error-render'),
+          }),
+          destroy: vi.fn(),
+        }) as any
+    );
+    rerender(
+      <SandboxedDocumentViewer
+        document={{ ...governingDoc, id: 'doc_render_str' }}
+        documents={[governingDoc]}
+        contentUrl="/api/v1/trusts/trust_1/documents/doc_render_str/content"
+        onClose={vi.fn()}
+        loadContent={vi.fn().mockResolvedValue(new ArrayBuffer(8))}
+      />
+    );
+    expect(await screen.findByText('Failed to render PDF page')).toBeInTheDocument();
+  });
+
+  it('aborts in-flight content, PDF load, and page render cleanly on unmount', async () => {
+    let resolveLoad!: (value: ArrayBuffer) => void;
+    const pendingLoad = new Promise<ArrayBuffer>((res) => {
+      resolveLoad = res;
+    });
+    const { unmount: unmountLoad } = render(
+      <SandboxedDocumentViewer
+        document={governingDoc}
+        documents={[governingDoc]}
+        contentUrl="/api/v1/trusts/trust_1/documents/doc_v3/content"
+        onClose={vi.fn()}
+        loadContent={() => pendingLoad}
+      />
+    );
+    unmountLoad();
+    resolveLoad(new ArrayBuffer(8));
+
+    let rejectLoad!: (err: Error) => void;
+    const failingLoad = new Promise<ArrayBuffer>((_res, rej) => {
+      rejectLoad = rej;
+    });
+    const { unmount: unmountLoadErr } = render(
+      <SandboxedDocumentViewer
+        document={governingDoc}
+        documents={[governingDoc]}
+        contentUrl="/api/v1/trusts/trust_1/documents/doc_v3/content"
+        onClose={vi.fn()}
+        loadContent={() => failingLoad}
+      />
+    );
+    unmountLoadErr();
+    rejectLoad(new Error('late error'));
+
+    // Unmount during pending getDocument & pending getPage
+    let resolvePdf!: (doc: any) => void;
+    vi.mocked(pdfjsLib.getDocument).mockImplementation(
+      () =>
+        ({
+          promise: new Promise((res) => {
+            resolvePdf = res;
+          }),
+          destroy: vi.fn(),
+        }) as any
+    );
+    const { unmount: unmountPdf } = render(
+      <SandboxedDocumentViewer
+        document={governingDoc}
+        documents={[governingDoc]}
+        contentUrl="/api/v1/trusts/trust_1/documents/doc_v3/content"
+        onClose={vi.fn()}
+        loadContent={vi.fn().mockResolvedValue(new ArrayBuffer(8))}
+      />
+    );
+    await waitFor(() => expect(pdfjsLib.getDocument).toHaveBeenCalled());
+    unmountPdf();
+    resolvePdf({ numPages: 1, getPage: vi.fn() });
+
+    let resolvePage!: (page: any) => void;
+    vi.mocked(pdfjsLib.getDocument).mockImplementation(
+      () =>
+        ({
+          promise: Promise.resolve({
+            numPages: 1,
+            getPage: () =>
+              new Promise((res) => {
+                resolvePage = res;
+              }),
+          }),
+          destroy: vi.fn(),
+        }) as any
+    );
+    const { unmount: unmountPage } = render(
+      <SandboxedDocumentViewer
+        document={governingDoc}
+        documents={[governingDoc]}
+        contentUrl="/api/v1/trusts/trust_1/documents/doc_v3/content"
+        onClose={vi.fn()}
+        loadContent={vi.fn().mockResolvedValue(new ArrayBuffer(8))}
+      />
+    );
+    await waitFor(() => expect(resolvePage).toBeDefined());
+    unmountPage();
+    resolvePage({ getViewport: () => ({ width: 10, height: 10 }), render: () => ({ promise: Promise.resolve() }) });
+
+    // Unmount during pending PDF arrayBuffer conversion and rejected getDocument/getPage after unmount
+    const slowBlob = new Blob(['pdf'], { type: 'application/pdf' });
+    let resolveArr!: (buf: ArrayBuffer) => void;
+    (slowBlob as any).arrayBuffer = () =>
+      new Promise<ArrayBuffer>((res) => {
+        resolveArr = res;
+      });
+    const { unmount: unmountBlob } = render(
+      <SandboxedDocumentViewer
+        document={governingDoc}
+        documents={[governingDoc]}
+        contentUrl="/api/v1/trusts/trust_1/documents/doc_v3/content"
+        onClose={vi.fn()}
+        loadContent={vi.fn().mockResolvedValue(slowBlob)}
+      />
+    );
+    await waitFor(() => expect(resolveArr).toBeDefined());
+    unmountBlob();
+    resolveArr(new ArrayBuffer(8));
+
+    let rejectPdf!: (e: Error) => void;
+    vi.mocked(pdfjsLib.getDocument).mockImplementation(
+      () =>
+        ({
+          promise: new Promise((_res, rej) => {
+            rejectPdf = rej;
+          }),
+          destroy: vi.fn(),
+        }) as any
+    );
+    const { unmount: unmountPdfErr } = render(
+      <SandboxedDocumentViewer
+        document={governingDoc}
+        documents={[governingDoc]}
+        contentUrl="/api/v1/trusts/trust_1/documents/doc_v3/content"
+        onClose={vi.fn()}
+        loadContent={vi.fn().mockResolvedValue(new ArrayBuffer(8))}
+      />
+    );
+    await waitFor(() => expect(rejectPdf).toBeDefined());
+    unmountPdfErr();
+    rejectPdf(new Error('late pdf err'));
+
+    let rejectPage!: (e: Error) => void;
+    vi.mocked(pdfjsLib.getDocument).mockImplementation(
+      () =>
+        ({
+          promise: Promise.resolve({
+            numPages: 1,
+            getPage: () =>
+              new Promise((_res, rej) => {
+                rejectPage = rej;
+              }),
+          }),
+          destroy: vi.fn(),
+        }) as any
+    );
+    const { unmount: unmountPageErr } = render(
+      <SandboxedDocumentViewer
+        document={governingDoc}
+        documents={[governingDoc]}
+        contentUrl="/api/v1/trusts/trust_1/documents/doc_v3/content"
+        onClose={vi.fn()}
+        loadContent={vi.fn().mockResolvedValue(new ArrayBuffer(8))}
+      />
+    );
+    await waitFor(() => expect(rejectPage).toBeDefined());
+    unmountPageErr();
+    rejectPage(new Error('late page err'));
   });
 });

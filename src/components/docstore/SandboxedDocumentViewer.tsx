@@ -109,6 +109,32 @@ export function findGoverningDocument(
   return documents.find((item) => item.id === activeLineageNode.doc_id) ?? null;
 }
 
+interface LoadedPayloadResult {
+  pdfBuffer: ArrayBuffer | null;
+  imageUrl: string | null;
+}
+
+async function loadDocumentPayload(
+  doc: DocstoreDocument,
+  contentUrl: string,
+  signal: AbortSignal,
+  loadContent: (url: string, signal?: AbortSignal) => Promise<Blob | ArrayBuffer>
+): Promise<LoadedPayloadResult> {
+  const payload = await loadContent(contentUrl, signal);
+  if (signal.aborted) {
+    return { pdfBuffer: null, imageUrl: null };
+  }
+  if (doc.mime_type === 'application/pdf') {
+    const buffer = await toArrayBuffer(payload);
+    return signal.aborted ? { pdfBuffer: null, imageUrl: null } : { pdfBuffer: buffer, imageUrl: null };
+  }
+  if (IMAGE_MIME_TYPES.has(doc.mime_type)) {
+    const imageUrl = URL.createObjectURL(toBlob(payload, doc.mime_type));
+    return { pdfBuffer: null, imageUrl };
+  }
+  return { pdfBuffer: null, imageUrl: null };
+}
+
 function useDocumentPayload(
   doc: DocstoreDocument | null,
   contentUrl: string | null,
@@ -137,19 +163,13 @@ function useDocumentPayload(
       setImageUrl(null);
 
       try {
-        const payload = await loadContent(contentUrl, controller.signal);
+        const result = await loadDocumentPayload(doc, contentUrl, controller.signal, loadContent);
         if (controller.signal.aborted) {
           return;
         }
-        if (doc.mime_type === 'application/pdf') {
-          const buffer = await toArrayBuffer(payload);
-          if (!controller.signal.aborted) {
-            setPdfBuffer(buffer);
-          }
-        } else if (IMAGE_MIME_TYPES.has(doc.mime_type)) {
-          createdObjectUrl = URL.createObjectURL(toBlob(payload, doc.mime_type));
-          setImageUrl(createdObjectUrl);
-        }
+        createdObjectUrl = result.imageUrl;
+        setPdfBuffer(result.pdfBuffer);
+        setImageUrl(result.imageUrl);
       } catch (err) {
         if (!controller.signal.aborted) {
           setError(err instanceof Error ? err.message : 'Failed to load document content');
@@ -174,6 +194,27 @@ function useDocumentPayload(
   return { pdfBuffer, imageUrl, loading, error };
 }
 
+async function renderPdfPageToCanvas(
+  pdfDoc: PDFDocumentProxy,
+  pageNumber: number,
+  scale: number,
+  canvas: HTMLCanvasElement,
+  isCancelled: () => boolean,
+  onTaskCreated: (task: RenderTask) => void
+): Promise<void> {
+  const page = await pdfDoc.getPage(pageNumber);
+  if (isCancelled()) {
+    return;
+  }
+  const viewport = page.getViewport({ scale });
+  canvas.width = viewport.width;
+  canvas.height = viewport.height;
+  const canvasContext = canvas.getContext('2d') ?? undefined;
+  const renderTask = page.render({ canvasContext, canvas, viewport });
+  onTaskCreated(renderTask);
+  await renderTask.promise;
+}
+
 function usePdfCanvasRenderer(
   pdfBuffer: ArrayBuffer | null,
   canvasRef: React.RefObject<HTMLCanvasElement | null>
@@ -189,13 +230,14 @@ function usePdfCanvasRenderer(
       setPdfDoc(null);
       setNumPages(0);
       setPageNumber(1);
+      setRenderError(null);
       return;
     }
 
     let cancelled = false;
     ensurePdfWorkerConfigured();
 
-    const loadingTask = pdfjsLib.getDocument({ data: pdfBuffer });
+    const loadingTask = pdfjsLib.getDocument({ data: pdfBuffer.slice(0) });
     loadingTask.promise
       .then((loadedDoc) => {
         if (cancelled) {
@@ -229,26 +271,20 @@ function usePdfCanvasRenderer(
     let cancelled = false;
     let renderTask: RenderTask | null = null;
 
-    const renderPage = async () => {
-      try {
-        const page = await pdfDoc.getPage(pageNumber);
-        if (cancelled) {
-          return;
-        }
-        const viewport = page.getViewport({ scale });
-        canvas.width = viewport.width;
-        canvas.height = viewport.height;
-        const canvasContext = canvas.getContext('2d') ?? undefined;
-        renderTask = page.render({ canvasContext, canvas, viewport });
-        await renderTask.promise;
-      } catch (err) {
-        if (!cancelled) {
-          setRenderError(err instanceof Error ? err.message : 'Failed to render PDF page');
-        }
+    renderPdfPageToCanvas(
+      pdfDoc,
+      pageNumber,
+      scale,
+      canvas,
+      () => cancelled,
+      (task) => {
+        renderTask = task;
       }
-    };
-
-    void renderPage();
+    ).catch((err: unknown) => {
+      if (!cancelled) {
+        setRenderError(err instanceof Error ? err.message : 'Failed to render PDF page');
+      }
+    });
 
     return () => {
       cancelled = true;

@@ -105,7 +105,7 @@ describe('docstoreApi & useDocStore', () => {
     }
   });
 
-  it('extracts API error detail, message, or status fallback when requests fail', async () => {
+  it('extracts API error detail, message, non-object JSON, or status fallback when requests fail', async () => {
     const fetchMock = vi.fn();
     global.fetch = fetchMock as any;
 
@@ -124,6 +124,12 @@ describe('docstoreApi & useDocStore', () => {
       })
       .mockResolvedValueOnce({
         ok: false,
+        status: 422,
+        statusText: 'Unprocessable Entity',
+        json: async () => 'plain string error',
+      })
+      .mockResolvedValueOnce({
+        ok: false,
         status: 500,
         statusText: '',
         json: async () => {
@@ -139,53 +145,52 @@ describe('docstoreApi & useDocStore', () => {
 
     await expect(docstoreApi.listTrusts()).rejects.toThrow('TRUST_ACCESS_DENIED');
     await expect(docstoreApi.listTrusts()).rejects.toThrow('INVALID_UPLOAD');
+    await expect(docstoreApi.listTrusts()).rejects.toThrow('Unprocessable Entity');
     await expect(docstoreApi.listTrusts()).rejects.toThrow('Request failed (500)');
     await expect(docstoreApi.fetchDocumentContentBlob('/bad')).rejects.toThrow('Not Found');
   });
 
-  it('manages useDocStore state for trusts, documents, reference docs, lineage, and errors', async () => {
+  it('manages useDocStore state including auto-selecting initial trust and loading its documents', async () => {
     const fetchMock = vi.fn();
     global.fetch = fetchMock as any;
 
-    // loadTrusts -> selectTrust -> createTrust -> uploadTrustDocument -> deleteTrustDocument
     fetchMock
+      // 1. loadTrusts -> returns [sampleTrust], auto-selects trust_1 and loads [sampleDoc]
       .mockResolvedValueOnce({ ok: true, status: 200, json: async () => [sampleTrust] })
       .mockResolvedValueOnce({ ok: true, status: 200, json: async () => [sampleDoc] })
+      // 2. loadTrusts again with valid selectedTrustId -> preserves trust_1 and reloads [sampleDoc]
+      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => [sampleTrust] })
+      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => [sampleDoc] })
+      // 3. loadTrusts returning [] -> clears selectedTrustId and trustDocuments
+      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => [] })
+      // 4. createTrust -> trust_2
       .mockResolvedValueOnce({ ok: true, status: 201, json: async () => ({ ...sampleTrust, id: 'trust_2' }) })
+      // 5. uploadTrustDocument -> returns sampleDoc, then reloads trustDocuments
       .mockResolvedValueOnce({ ok: true, status: 201, json: async () => sampleDoc })
       .mockResolvedValueOnce({ ok: true, status: 200, json: async () => [sampleDoc] })
+      // 6. deleteTrustDocument
       .mockResolvedValueOnce({ ok: true, status: 204 })
+      // 7. loadLineage
       .mockResolvedValueOnce({ ok: true, status: 200, json: async () => sampleLineage })
+      // 8. loadReferenceDocuments
       .mockResolvedValueOnce({ ok: true, status: 200, json: async () => [sampleRefDoc] })
+      // 9. uploadReferenceDocument -> returns sampleRefDoc, then reloads referenceDocuments
       .mockResolvedValueOnce({ ok: true, status: 201, json: async () => sampleRefDoc })
       .mockResolvedValueOnce({ ok: true, status: 200, json: async () => [sampleRefDoc] })
+      // 10. deleteReferenceDocument
       .mockResolvedValueOnce({ ok: true, status: 204 });
 
     await useDocStore.getState().loadTrusts();
     expect(useDocStore.getState().trusts).toEqual([sampleTrust]);
-
-    await useDocStore.getState().selectTrust('trust_1');
     expect(useDocStore.getState().selectedTrustId).toBe('trust_1');
     expect(useDocStore.getState().trustDocuments).toEqual([sampleDoc]);
 
-    // loadTrusts preserves valid selectedTrustId
-    fetchMock.mockResolvedValueOnce({ ok: true, status: 200, json: async () => [sampleTrust] });
-    // Actually keep deterministic order: reset mock queue cleanly
-    fetchMock.mockReset();
-    fetchMock
-      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => [sampleTrust] })
-      .mockResolvedValueOnce({ ok: true, status: 201, json: async () => ({ ...sampleTrust, id: 'trust_2' }) })
-      .mockResolvedValueOnce({ ok: true, status: 201, json: async () => sampleDoc })
-      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => [sampleDoc] })
-      .mockResolvedValueOnce({ ok: true, status: 204 })
-      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => sampleLineage })
-      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => [sampleRefDoc] })
-      .mockResolvedValueOnce({ ok: true, status: 201, json: async () => sampleRefDoc })
-      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => [sampleRefDoc] })
-      .mockResolvedValueOnce({ ok: true, status: 204 });
-
     await useDocStore.getState().loadTrusts();
     expect(useDocStore.getState().selectedTrustId).toBe('trust_1');
+
+    await useDocStore.getState().loadTrusts();
+    expect(useDocStore.getState().selectedTrustId).toBeNull();
+    expect(useDocStore.getState().trustDocuments).toEqual([]);
 
     await useDocStore.getState().createTrust({ name: 'Beta Trust' });
     expect(useDocStore.getState().selectedTrustId).toBe('trust_2');
@@ -236,13 +241,23 @@ describe('docstoreApi & useDocStore', () => {
     await expect(useDocStore.getState().uploadReferenceDocument(new FormData())).rejects.toThrow('Network down');
     await expect(useDocStore.getState().deleteReferenceDocument('r1')).rejects.toThrow('Network down');
 
-    // loadLineage silently clears lineage on error
     await useDocStore.getState().loadLineage('t1', 'd1');
     expect(useDocStore.getState().lineage).toEqual([]);
 
-    // Non-Error rejection falls back to default message
     fetchMock.mockRejectedValueOnce('unknown');
     await useDocStore.getState().loadTrusts();
     expect(useDocStore.getState().error).toBe('Failed to load trusts');
+
+    // Non-Error rejections for remaining actions to ensure full branch coverage
+    fetchMock.mockRejectedValue('non-error');
+    await useDocStore.getState().selectTrust('trust_1');
+    expect(useDocStore.getState().error).toBe('Failed to load trust documents');
+    await expect(useDocStore.getState().createTrust({ name: 'Fail' })).rejects.toBe('non-error');
+    await expect(useDocStore.getState().uploadTrustDocument('t1', new FormData())).rejects.toBe('non-error');
+    await expect(useDocStore.getState().deleteTrustDocument('t1', 'd1')).rejects.toBe('non-error');
+    await useDocStore.getState().loadReferenceDocuments();
+    expect(useDocStore.getState().error).toBe('Failed to load reference documents');
+    await expect(useDocStore.getState().uploadReferenceDocument(new FormData())).rejects.toBe('non-error');
+    await expect(useDocStore.getState().deleteReferenceDocument('r1')).rejects.toBe('non-error');
   });
 });

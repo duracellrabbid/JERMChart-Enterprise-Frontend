@@ -3,7 +3,7 @@
  * Adheres strictly to Rule 4 (cognitive complexity < 15).
  */
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Eye, FileText, FolderLock, Plus, Trash2, Upload } from 'lucide-react';
 import { getTrustDocumentContentUrl } from '../../services/docstoreApi';
 import { useDocStore } from '../../store/useDocStore';
@@ -47,9 +47,13 @@ const TrustSelectorSidebar: React.FC<TrustSelectorSidebarProps> = ({
     if (!newTrustName.trim()) {
       return;
     }
-    await onCreateTrust(newTrustName.trim());
-    setNewTrustName('');
-    setShowNewForm(false);
+    try {
+      await onCreateTrust(newTrustName.trim());
+      setNewTrustName('');
+      setShowNewForm(false);
+    } catch {
+      // Error captured in useDocStore.error
+    }
   };
 
   return (
@@ -192,29 +196,38 @@ export const TrustWorkspaceView: React.FC = () => {
 
   const [isUploadOpen, setIsUploadOpen] = useState(false);
   const [previewDoc, setPreviewDoc] = useState<DocstoreDocument | null>(null);
+  const hasLoadedRef = useRef(false);
 
   useEffect(() => {
-    if (trusts.length === 0) {
+    if (hasLoadedRef.current) {
+      return;
+    }
+    hasLoadedRef.current = true;
+    if (useDocStore.getState().trusts.length === 0) {
       void loadTrusts();
     }
-  }, [trusts.length, loadTrusts]);
+  }, [loadTrusts]);
 
   const activeTrust = trusts.find((t) => t.id === selectedTrustId) ?? trusts[0] ?? null;
   const isAdmin = currentUser?.role === 'admin';
   const canWrite = Boolean(activeTrust && (isAdmin || activeTrust.permission === 'READ_WRITE'));
 
-  const handleOpenPreview = (doc: DocstoreDocument) => {
-    setPreviewDoc(doc);
-    if (activeTrust) {
-      void loadLineage(activeTrust.id, doc.id);
-    }
+  const handleSelectTrust = (trustId: string) => {
+    setPreviewDoc(null);
+    void selectTrust(trustId);
   };
 
-  const handleDelete = async (doc: DocstoreDocument) => {
-    if (!activeTrust) {
-      return;
+  const handleOpenPreview = (trustId: string, doc: DocstoreDocument) => {
+    setPreviewDoc(doc);
+    void loadLineage(trustId, doc.id);
+  };
+
+  const handleDelete = async (trustId: string, doc: DocstoreDocument) => {
+    try {
+      await deleteTrustDocument(trustId, doc.id);
+    } catch {
+      // Error captured in useDocStore.error
     }
-    await deleteTrustDocument(activeTrust.id, doc.id);
   };
 
   const previewUrl =
@@ -235,7 +248,7 @@ export const TrustWorkspaceView: React.FC = () => {
           trusts={trusts}
           selectedTrustId={activeTrust?.id ?? null}
           isAdmin={isAdmin}
-          onSelectTrust={(id) => void selectTrust(id)}
+          onSelectTrust={handleSelectTrust}
           onCreateTrust={async (name) => {
             await createTrust({ name });
           }}
@@ -287,8 +300,8 @@ export const TrustWorkspaceView: React.FC = () => {
                       key={doc.id}
                       doc={doc}
                       canWrite={canWrite}
-                      onPreview={handleOpenPreview}
-                      onDelete={(d) => void handleDelete(d)}
+                      onPreview={(d) => handleOpenPreview(activeTrust.id, d)}
+                      onDelete={(d) => void handleDelete(activeTrust.id, d)}
                     />
                   ))}
                 </tbody>
@@ -299,25 +312,29 @@ export const TrustWorkspaceView: React.FC = () => {
       </div>
 
       {activeTrust && (
-        <DocumentUploadDrawer
-          isOpen={isUploadOpen}
-          onClose={() => setIsUploadOpen(false)}
-          activeTrustId={activeTrust.id}
-          documents={trustDocuments}
-          onUpload={async (formData) => {
-            await uploadTrustDocument(activeTrust.id, formData);
-          }}
-        />
-      )}
+        <>
+          {canWrite && (
+            <DocumentUploadDrawer
+              isOpen={isUploadOpen}
+              onClose={() => setIsUploadOpen(false)}
+              activeTrustId={activeTrust.id}
+              documents={trustDocuments}
+              onUpload={async (formData) => {
+                await uploadTrustDocument(activeTrust.id, formData);
+              }}
+            />
+          )}
 
-      <SandboxedDocumentViewer
-        document={previewDoc}
-        documents={trustDocuments}
-        lineage={lineage}
-        contentUrl={previewUrl}
-        onClose={() => setPreviewDoc(null)}
-        onSelectDocument={(governingDoc) => handleOpenPreview(governingDoc)}
-      />
+          <SandboxedDocumentViewer
+            document={previewDoc}
+            documents={trustDocuments}
+            lineage={lineage}
+            contentUrl={previewUrl}
+            onClose={() => setPreviewDoc(null)}
+            onSelectDocument={(governingDoc) => handleOpenPreview(activeTrust.id, governingDoc)}
+          />
+        </>
+      )}
     </div>
   );
 };
