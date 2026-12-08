@@ -20,10 +20,13 @@ import {
   ShieldCheck,
   FolderLock,
   BookOpen,
+  FileUp,
 } from 'lucide-react';
 import type { ChartSummaryItem, EnterpriseUser } from '../../types/enterprise';
 import { ThemeToggle } from '@client/components/common/ThemeToggle';
 import { useEnterpriseStore } from '../../store/useEnterpriseStore';
+import { useDocStore } from '../../store/useDocStore';
+import { useFeatureFlagsStore } from '../../store/useFeatureFlagsStore';
 import { FeatureGate } from '../common/FeatureGate';
 import { useAccessibleModal } from '../common/useAccessibleModal';
 import { VaultLoadingOverlay } from '../common/VaultLoadingOverlay';
@@ -33,8 +36,9 @@ import { AdminLlmConfigModal } from './AdminLlmConfigModal';
 import { AccountSecurityModal } from './AccountSecurityModal';
 import { TrustWorkspaceView } from '../docstore/TrustWorkspaceView';
 import { AdminReferenceLibraryView } from '../docstore/AdminReferenceLibraryView';
+import { DocumentIngestionView } from '../ingestion/DocumentIngestionView';
 
-type DashboardTab = 'charts' | 'trust_vault' | 'reference_library';
+type DashboardTab = 'charts' | 'trust_vault' | 'reference_library' | 'ingestion';
 
 interface DashboardHeaderProps {
   currentUser: EnterpriseUser | null;
@@ -461,10 +465,15 @@ const ChartTableRow: React.FC<ChartTableRowProps> = ({
 
 interface DashboardNavTabsProps {
   activeTab: DashboardTab;
+  canAccessIngestion: boolean;
   onSelectTab: (tab: DashboardTab) => void;
 }
 
-const DashboardNavTabs: React.FC<DashboardNavTabsProps> = ({ activeTab, onSelectTab }) => {
+const DashboardNavTabs: React.FC<DashboardNavTabsProps> = ({
+  activeTab,
+  canAccessIngestion,
+  onSelectTab,
+}) => {
   const tabStyle = (tab: DashboardTab) =>
     `inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-sm border transition cursor-pointer ${
       activeTab === tab
@@ -498,6 +507,18 @@ const DashboardNavTabs: React.FC<DashboardNavTabsProps> = ({ activeTab, onSelect
         <BookOpen className="w-3.5 h-3.5" />
         <span>Reference Library</span>
       </button>
+      {canAccessIngestion && (
+        <FeatureGate feature="rag_ingestion">
+          <button
+            type="button"
+            onClick={() => onSelectTab('ingestion')}
+            className={tabStyle('ingestion')}
+          >
+            <FileUp className="w-3.5 h-3.5" />
+            <span>Ingestion</span>
+          </button>
+        </FeatureGate>
+      )}
     </nav>
   );
 };
@@ -607,6 +628,12 @@ export const EnterpriseDashboard: React.FC = () => {
   const [loadingChart, setLoadingChart] = useState<ChartSummaryItem | null>(null);
 
   const isAdmin = currentUser?.role === 'admin';
+  const docstoreEnabled = useFeatureFlagsStore((state) => Boolean(state.flags.docstore));
+  const ragIngestionEnabled = useFeatureFlagsStore((state) => Boolean(state.flags.rag_ingestion));
+  const trusts = useDocStore((state) => state.trusts);
+  const loadTrusts = useDocStore((state) => state.loadTrusts);
+  const hasWritableTrust = trusts.some((trust) => trust.permission === 'READ_WRITE');
+  const canAccessIngestion = isAdmin || hasWritableTrust;
   const adminCount = users.filter((u) => u.role === 'admin' && u.status !== 'suspended').length;
 
   const handleOpenChart = async (chart: ChartSummaryItem) => {
@@ -635,6 +662,12 @@ export const EnterpriseDashboard: React.FC = () => {
     void loadDashboardData();
     void fetchMfaStatus();
   }, [fetchCharts, fetchUsers, fetchMfaStatus, isAdmin]);
+
+  useEffect(() => {
+    if (docstoreEnabled && ragIngestionEnabled && !isAdmin && trusts.length === 0) {
+      void loadTrusts();
+    }
+  }, [docstoreEnabled, ragIngestionEnabled, isAdmin, trusts.length, loadTrusts]);
 
   return (
     <div className="h-screen w-screen flex flex-col bg-surface-bg text-text-primary font-sans overflow-hidden">
@@ -689,7 +722,11 @@ export const EnterpriseDashboard: React.FC = () => {
         )}
 
         <FeatureGate feature="docstore">
-          <DashboardNavTabs activeTab={activeTab} onSelectTab={setActiveTab} />
+          <DashboardNavTabs
+            activeTab={activeTab}
+            canAccessIngestion={canAccessIngestion}
+            onSelectTab={setActiveTab}
+          />
         </FeatureGate>
 
         {activeTab === 'charts' && (
@@ -716,6 +753,14 @@ export const EnterpriseDashboard: React.FC = () => {
         {activeTab === 'reference_library' && (
           <FeatureGate feature="docstore">
             <AdminReferenceLibraryView />
+          </FeatureGate>
+        )}
+
+        {activeTab === 'ingestion' && canAccessIngestion && (
+          <FeatureGate feature="docstore">
+            <FeatureGate feature="rag_ingestion">
+              <DocumentIngestionView />
+            </FeatureGate>
           </FeatureGate>
         )}
       </main>

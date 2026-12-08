@@ -152,6 +152,8 @@ export interface EnterpriseLlmStatus {
   ollama_configured: boolean;
   gemini_model?: string | null;
   ollama_model?: string | null;
+  ollama_embedding_model?: string | null;
+  allow_gemini_vision_fallback?: boolean;
   default_provider: EnterpriseLlmProvider;
 }
 

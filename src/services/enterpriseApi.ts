@@ -354,6 +354,7 @@ export const testLlmConnection = testEnterpriseLlmConnection;
 export async function getLlmConfigStatus(): Promise<EnterpriseLlmStatus> {
   return apiFetch<EnterpriseLlmStatus>('/api/v1/llm-config/status');
 }
+export const getLlmStatus = getLlmConfigStatus;
 export const fetchEnterpriseOcrStatus = getLlmConfigStatus;
 
 export async function analyzeOcrImage(

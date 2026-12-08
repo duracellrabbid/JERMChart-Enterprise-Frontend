@@ -1,0 +1,189 @@
+/**
+ * Volatile in-memory Zustand store for Document Ingestion Jobs and Admin Embedding Profiles.
+ * Never persists sensitive metadata or job diagnostics to localStorage/sessionStorage.
+ * Adheres strictly to Rule 4 (cognitive complexity < 15).
+ */
+
+import { create } from 'zustand';
+import * as ingestionApi from '../services/ingestionApi';
+import type {
+  EmbeddingProfileStatus,
+  IngestionJobItem,
+  IngestionJobStatus,
+  IngestionTarget,
+  StartReindexPayload,
+} from '../types/ingestion';
+
+const ACTIVE_JOB_STATUSES = new Set<IngestionJobStatus>(['QUEUED', 'PARSING', 'EMBEDDING']);
+
+export function hasActiveJobs(jobs: IngestionJobItem[]): boolean {
+  return jobs.some((job) => ACTIVE_JOB_STATUSES.has(job.status));
+}
+
+function extractError(err: unknown, fallback: string): string {
+  if (err instanceof Error && err.message) {
+    return err.message;
+  }
+  return fallback;
+}
+
+function replaceJobInList(jobs: IngestionJobItem[], updated: IngestionJobItem): IngestionJobItem[] {
+  return jobs.map((job) => (job.id === updated.id ? updated : job));
+}
+
+export interface IngestionStoreState {
+  selectedTarget: IngestionTarget | null;
+  jobs: IngestionJobItem[];
+  isLoadingJobs: boolean;
+  isSubmittingAction: boolean;
+  embeddingStatus: EmbeddingProfileStatus | null;
+  error: string | null;
+
+  setSelectedTarget: (target: IngestionTarget | null) => void;
+  fetchJobs: (targetOverride?: IngestionTarget | null) => Promise<void>;
+  retryJob: (jobId: string) => Promise<IngestionJobItem>;
+  approveVision: (jobId: string) => Promise<IngestionJobItem>;
+  declineVision: (jobId: string) => Promise<IngestionJobItem>;
+  fetchEmbeddingStatus: () => Promise<void>;
+  startReindex: (payload: StartReindexPayload) => Promise<void>;
+  cutoverProfile: (targetProfileId?: string) => Promise<void>;
+  clearError: () => void;
+  reset: () => void;
+}
+
+const initialState = {
+  selectedTarget: null as IngestionTarget | null,
+  jobs: [] as IngestionJobItem[],
+  isLoadingJobs: false,
+  isSubmittingAction: false,
+  embeddingStatus: null as EmbeddingProfileStatus | null,
+  error: null as string | null,
+};
+
+export const useIngestionStore = create<IngestionStoreState>((set, get) => ({
+  ...initialState,
+
+  setSelectedTarget: (target) => {
+    set({ selectedTarget: target, jobs: [], error: null });
+  },
+
+  fetchJobs: async (targetOverride) => {
+    const target = targetOverride !== undefined ? targetOverride : get().selectedTarget;
+    if (!target) {
+      set({ jobs: [] });
+      return;
+    }
+
+    set({ isLoadingJobs: true, error: null });
+    try {
+      const jobs =
+        target.kind === 'TRUST'
+          ? await ingestionApi.listTrustIngestionJobs(target.trustId)
+          : await ingestionApi.listReferenceIngestionJobs();
+      set({ jobs, isLoadingJobs: false });
+    } catch (err) {
+      set({
+        isLoadingJobs: false,
+        error: extractError(err, 'Failed to load ingestion jobs'),
+      });
+    }
+  },
+
+  retryJob: async (jobId) => {
+    set({ isSubmittingAction: true, error: null });
+    try {
+      const updated = await ingestionApi.retryIngestionJob(jobId);
+      set((state) => ({
+        jobs: replaceJobInList(state.jobs, updated),
+        isSubmittingAction: false,
+      }));
+      return updated;
+    } catch (err) {
+      set({
+        isSubmittingAction: false,
+        error: extractError(err, 'Failed to retry ingestion job'),
+      });
+      throw err;
+    }
+  },
+
+  approveVision: async (jobId) => {
+    set({ isSubmittingAction: true, error: null });
+    try {
+      const updated = await ingestionApi.approveVisionEgress(jobId);
+      set((state) => ({
+        jobs: replaceJobInList(state.jobs, updated),
+        isSubmittingAction: false,
+      }));
+      return updated;
+    } catch (err) {
+      set({
+        isSubmittingAction: false,
+        error: extractError(err, 'Failed to approve external vision OCR'),
+      });
+      throw err;
+    }
+  },
+
+  declineVision: async (jobId) => {
+    set({ isSubmittingAction: true, error: null });
+    try {
+      const updated = await ingestionApi.declineVisionEgress(jobId);
+      set((state) => ({
+        jobs: replaceJobInList(state.jobs, updated),
+        isSubmittingAction: false,
+      }));
+      return updated;
+    } catch (err) {
+      set({
+        isSubmittingAction: false,
+        error: extractError(err, 'Failed to keep document local-only'),
+      });
+      throw err;
+    }
+  },
+
+  fetchEmbeddingStatus: async () => {
+    set({ error: null });
+    try {
+      const embeddingStatus = await ingestionApi.getEmbeddingProfileStatus();
+      set({ embeddingStatus });
+    } catch (err) {
+      set({ error: extractError(err, 'Failed to load embedding profile status') });
+    }
+  },
+
+  startReindex: async (payload) => {
+    set({ isSubmittingAction: true, error: null });
+    try {
+      await ingestionApi.startEmbeddingReindex(payload);
+      await get().fetchEmbeddingStatus();
+      set({ isSubmittingAction: false });
+    } catch (err) {
+      set({
+        isSubmittingAction: false,
+        error: extractError(err, 'Failed to start blue/green re-index'),
+      });
+      throw err;
+    }
+  },
+
+  cutoverProfile: async (targetProfileId) => {
+    set({ isSubmittingAction: true, error: null });
+    try {
+      await ingestionApi.cutoverEmbeddingProfile(targetProfileId);
+      await get().fetchEmbeddingStatus();
+      set({ isSubmittingAction: false });
+    } catch (err) {
+      set({
+        isSubmittingAction: false,
+        error: extractError(err, 'Failed to cut over active embedding profile'),
+      });
+      throw err;
+    }
+  },
+
+  clearError: () => set({ error: null }),
+
+  reset: () => set({ ...initialState }),
+}));
