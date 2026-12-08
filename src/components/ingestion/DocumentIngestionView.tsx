@@ -16,6 +16,7 @@ import {
   RotateCcw,
   ShieldCheck,
   Upload,
+  X,
 } from 'lucide-react';
 import * as enterpriseApi from '../../services/enterpriseApi';
 import { useDocStore } from '../../store/useDocStore';
@@ -678,6 +679,7 @@ export const DocumentIngestionView: React.FC = () => {
   const fetchEmbeddingStatus = useIngestionStore((s) => s.fetchEmbeddingStatus);
   const startReindex = useIngestionStore((s) => s.startReindex);
   const cutoverProfile = useIngestionStore((s) => s.cutoverProfile);
+  const clearError = useIngestionStore((s) => s.clearError);
 
   const [showEmbeddingPanel, setShowEmbeddingPanel] = useState(false);
   const [visionModalJob, setVisionModalJob] = useState<IngestionJobItem | null>(null);
@@ -791,18 +793,40 @@ export const DocumentIngestionView: React.FC = () => {
     [uploadTrustDocument, uploadReferenceDocument, fetchJobs]
   );
 
-  const handleApproveVision = async (jobId: string) => {
-    await approveVision(jobId);
+  const handleOpenVisionGate = (job: IngestionJobItem) => {
+    clearError();
+    setVisionModalJob(job);
+  };
+
+  const handleCloseVisionGate = () => {
+    clearError();
     setVisionModalJob(null);
+  };
+
+  const handleApproveVision = async (jobId: string) => {
+    try {
+      await approveVision(jobId);
+      setVisionModalJob(null);
+    } catch {
+      // Error is captured in useIngestionStore and displayed inside VisionApprovalModal
+    }
   };
 
   const handleDeclineVision = async (jobId: string) => {
-    await declineVision(jobId);
-    setVisionModalJob(null);
+    try {
+      await declineVision(jobId);
+      setVisionModalJob(null);
+    } catch {
+      // Error is captured in useIngestionStore and displayed inside VisionApprovalModal
+    }
   };
 
   const handleRetryJob = async (jobId: string) => {
-    await retryJob(jobId);
+    try {
+      await retryJob(jobId);
+    } catch {
+      // Error is captured in useIngestionStore and displayed in the page error banner
+    }
   };
 
   return (
@@ -820,13 +844,26 @@ export const DocumentIngestionView: React.FC = () => {
         selectedTarget={selectedTarget}
         showEmbeddingPanel={showEmbeddingPanel}
         onSelectTarget={setSelectedTarget}
-        onToggleEmbeddingPanel={() => setShowEmbeddingPanel((prev) => !prev)}
+        onToggleEmbeddingPanel={() => {
+          clearError();
+          setShowEmbeddingPanel((prev) => !prev);
+        }}
       />
 
       {error && (
-        <div className="flex items-center gap-2 text-xs text-rose-800 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-800/60 p-3 rounded-sm">
-          <AlertCircle className="w-4 h-4 flex-shrink-0" />
-          <span>{error}</span>
+        <div className="flex items-center justify-between gap-3 text-xs text-rose-800 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-800/60 p-3 rounded-sm">
+          <div className="flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 flex-shrink-0" />
+            <span>{error}</span>
+          </div>
+          <button
+            type="button"
+            onClick={clearError}
+            aria-label="Dismiss error"
+            className="text-rose-700 hover:text-rose-900 dark:text-rose-400 dark:hover:text-white cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
         </div>
       )}
 
@@ -834,6 +871,7 @@ export const DocumentIngestionView: React.FC = () => {
         <EmbeddingProfilePanel
           status={embeddingStatus}
           isSubmitting={isSubmittingAction}
+          error={error}
           onRefresh={fetchEmbeddingStatus}
           onStartReindex={startReindex}
           onCutover={cutoverProfile}
@@ -857,7 +895,7 @@ export const DocumentIngestionView: React.FC = () => {
             isSubmittingAction={isSubmittingAction}
             onRefresh={() => fetchJobs(selectedTarget)}
             onRetry={handleRetryJob}
-            onOpenVisionGate={(job) => setVisionModalJob(job)}
+            onOpenVisionGate={handleOpenVisionGate}
           />
         </div>
       </div>
@@ -869,7 +907,8 @@ export const DocumentIngestionView: React.FC = () => {
         externalVisionEnabled={externalVisionEnabled}
         externalVisionModel={externalVisionModel}
         isSubmitting={isSubmittingAction}
-        onClose={() => setVisionModalJob(null)}
+        error={error}
+        onClose={handleCloseVisionGate}
         onApprove={handleApproveVision}
         onDecline={handleDeclineVision}
       />

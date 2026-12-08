@@ -577,6 +577,13 @@ describe('DocumentIngestionView & Components (TDD)', () => {
         expect(onCutover).toHaveBeenCalledWith('prof_cand');
       });
 
+      // Rejected cutover and rejected startReindex are caught cleanly without unhandled rejections
+      onCutover.mockRejectedValueOnce(new Error('BACKFILL_INCOMPLETE'));
+      fireEvent.click(cutoverBtn);
+      await waitFor(() => {
+        expect(onCutover).toHaveBeenCalledTimes(2);
+      });
+
       // Without candidate profile, admin can stage a new re-index
       rerender(
         <EmbeddingProfilePanel
@@ -608,6 +615,15 @@ describe('DocumentIngestionView & Components (TDD)', () => {
           dimensions: 768,
           provider: 'ollama',
         });
+      });
+
+      onStartReindex.mockRejectedValueOnce(new Error('REINDEX_CONFLICT'));
+      fireEvent.change(screen.getByLabelText(/candidate model name/i), {
+        target: { value: 'bge-m3-next' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: /start blue\/green re-index/i }));
+      await waitFor(() => {
+        expect(onStartReindex).toHaveBeenCalledTimes(2);
       });
 
       // Zero-chunk backfill edge case: disabled at 0% and enabled at 100%
@@ -764,9 +780,52 @@ describe('DocumentIngestionView & Components (TDD)', () => {
       const selector = screen.getByLabelText(/target corpus/i);
       fireEvent.change(selector, { target: { value: '' } });
 
-      // Store error banner rendering
+      // Store error banner rendering & dismiss button
       useIngestionStore.setState({ error: 'STORE_QUEUE_ERR' });
       expect(await screen.findByText('STORE_QUEUE_ERR')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: /dismiss error/i }));
+      expect(screen.queryByText('STORE_QUEUE_ERR')).not.toBeInTheDocument();
+    });
+
+    it('catches failed retry, approveVision, and declineVision errors cleanly inside modal and page banner', async () => {
+      useEnterpriseStore.setState({ currentUser: adminUser });
+      const visionJob = makeJob({
+        id: 'j_vis_err',
+        status: 'NEEDS_VISION_APPROVAL',
+        flagged_pages: [1],
+      });
+      const failedJob = makeJob({
+        id: 'j_retry_err',
+        status: 'FAILED',
+        error_message: 'Initial failure',
+      });
+      vi.mocked(ingestionApi.listTrustIngestionJobs).mockResolvedValue([visionJob, failedJob]);
+      vi.mocked(ingestionApi.retryIngestionJob).mockRejectedValueOnce(new Error('RETRY_DENIED'));
+      vi.mocked(ingestionApi.approveVisionEgress).mockRejectedValueOnce(new Error('VISION_APPROVE_DENIED'));
+      vi.mocked(ingestionApi.declineVisionEgress).mockRejectedValueOnce(new Error('VISION_DECLINE_DENIED'));
+
+      render(<DocumentIngestionView />);
+
+      await screen.findByText('Initial failure');
+
+      // Retry failure surfaces in page error banner
+      fireEvent.click(screen.getByRole('button', { name: /retry/i }));
+      expect(await screen.findByText('RETRY_DENIED')).toBeInTheDocument();
+
+      // Opening modal clears stale error; approve/decline failures surface inside modal
+      fireEvent.click(screen.getByRole('button', { name: /review egress gate/i }));
+      const dialog = screen.getByRole('dialog');
+      expect(within(dialog).queryByText('RETRY_DENIED')).not.toBeInTheDocument();
+
+      fireEvent.click(within(dialog).getByRole('button', { name: /approve external ocr \(logged\)/i }));
+      expect(await within(dialog).findByText('VISION_APPROVE_DENIED')).toBeInTheDocument();
+
+      fireEvent.click(within(dialog).getByRole('button', { name: /keep local only/i }));
+      expect(await within(dialog).findByText('VISION_DECLINE_DENIED')).toBeInTheDocument();
+
+      // Closing modal clears the error
+      fireEvent.click(within(dialog).getByRole('button', { name: /close egress gate dialog/i }));
+      expect(screen.queryByText('VISION_DECLINE_DENIED')).not.toBeInTheDocument();
     });
 
     it('handles unmount before async loadTrusts/getLlmStatus resolve without state updates', async () => {

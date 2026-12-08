@@ -1,5 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { useEnterpriseStore } from '../../store/useEnterpriseStore';
+import { useDocStore } from '../../store/useDocStore';
+import { useIngestionStore } from '../../store/useIngestionStore';
 import * as enterpriseApi from '../../services/enterpriseApi';
 import type { EnterpriseUser, ChartSummaryItem } from '../../types/enterprise';
 
@@ -176,12 +178,17 @@ describe('useEnterpriseStore', () => {
       expect(useEnterpriseStore.getState().error).toBe('Invalid code');
     });
 
-    it('logout clears state and resets to unauthenticated', async () => {
+    it('logout clears state and resets to unauthenticated, wiping docstore and ingestion stores', async () => {
       vi.mocked(enterpriseApi.logout).mockResolvedValueOnce();
       useEnterpriseStore.setState({
         sessionState: 'aal2_authenticated',
         currentUser: mockUser,
         charts: [mockChartSummary],
+      });
+      useDocStore.setState({ selectedTrustId: 'trust_1', error: 'stale doc err' });
+      useIngestionStore.setState({
+        selectedTarget: { kind: 'TRUST', trustId: 'trust_1' },
+        error: 'stale ingest err',
       });
 
       await useEnterpriseStore.getState().logout();
@@ -191,6 +198,10 @@ describe('useEnterpriseStore', () => {
       expect(state.sessionState).toBe('unauthenticated');
       expect(state.currentUser).toBeNull();
       expect(state.charts).toEqual([]);
+      expect(useDocStore.getState().selectedTrustId).toBeNull();
+      expect(useDocStore.getState().error).toBeNull();
+      expect(useIngestionStore.getState().selectedTarget).toBeNull();
+      expect(useIngestionStore.getState().error).toBeNull();
     });
   });
 

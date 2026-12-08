@@ -50,12 +50,24 @@ export const EmbeddingProfilePanel: React.FC<EmbeddingProfilePanelProps> = ({
     if (!trimmedModel || !Number.isFinite(parsedDims) || parsedDims < 1) {
       return;
     }
-    await onStartReindex({
-      model_name: trimmedModel,
-      dimensions: parsedDims,
-      provider: 'ollama',
-    });
-    setModelName('');
+    try {
+      await onStartReindex({
+        model_name: trimmedModel,
+        dimensions: parsedDims,
+        provider: 'ollama',
+      });
+      setModelName('');
+    } catch {
+      // Error captured in useIngestionStore and surfaced via panel error prop
+    }
+  };
+
+  const handleCutover = async (targetProfileId: string) => {
+    try {
+      await onCutover(targetProfileId);
+    } catch {
+      // Error captured in useIngestionStore and surfaced via panel error prop
+    }
   };
 
   return (
@@ -197,7 +209,7 @@ export const EmbeddingProfilePanel: React.FC<EmbeddingProfilePanelProps> = ({
             <button
               type="button"
               disabled={!cutoverEnabled}
-              onClick={() => void onCutover(candidateProfile.id)}
+              onClick={() => void handleCutover(candidateProfile.id)}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-sm border border-emerald-600 bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-50 disabled:cursor-not-allowed transition cursor-pointer"
             >
               <ArrowRightLeft className="w-3.5 h-3.5" />

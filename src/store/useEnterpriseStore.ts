@@ -17,7 +17,9 @@ import type {
   TotpVerifyResponse,
 } from '../types/enterprise';
 import * as enterpriseApi from '../services/enterpriseApi';
+import { useDocStore } from './useDocStore';
 import { useFeatureFlagsStore } from './useFeatureFlagsStore';
+import { useIngestionStore } from './useIngestionStore';
 
 export interface EnterpriseState {
   // State
@@ -126,6 +128,8 @@ export const useEnterpriseStore = create<EnterpriseState>((set, get) => ({
   reset: () => {
     set({ ...initialState });
     useFeatureFlagsStore.getState().resetFeatureFlags();
+    useDocStore.getState().reset();
+    useIngestionStore.getState().reset();
   },
 
   checkSession: async () => {
@@ -240,6 +244,8 @@ export const useEnterpriseStore = create<EnterpriseState>((set, get) => ({
     } finally {
       set({ ...initialState });
       useFeatureFlagsStore.getState().resetFeatureFlags();
+      useDocStore.getState().reset();
+      useIngestionStore.getState().reset();
     }
   },
 
