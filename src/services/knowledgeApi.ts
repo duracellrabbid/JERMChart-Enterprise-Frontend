@@ -3,7 +3,12 @@
  * Adheres strictly to Rule 4 (cognitive complexity < 15) and Rule 5 (no complex regex).
  */
 
-import type { ScopedSearchRequest, ScopedSearchResponse } from '../types/knowledge';
+import type {
+  KbAskRequest,
+  KbAskResponse,
+  ScopedSearchRequest,
+  ScopedSearchResponse,
+} from '../types/knowledge';
 
 async function extractErrorMessage(response: Response): Promise<string> {
   const fallback = response.statusText || `Request failed (${response.status})`;
@@ -55,4 +60,18 @@ export async function searchOrgReferenceCorpus(
   payload: ScopedSearchRequest
 ): Promise<ScopedSearchResponse> {
   return knowledgePost<ScopedSearchResponse>('/api/v1/reference-docs/search', payload);
+}
+
+export async function askTrustCorpus(
+  trustId: string,
+  payload: KbAskRequest
+): Promise<KbAskResponse> {
+  return knowledgePost<KbAskResponse>(
+    `/api/v1/trusts/${encodeURIComponent(trustId)}/ask`,
+    payload
+  );
+}
+
+export async function askOrgReferenceCorpus(payload: KbAskRequest): Promise<KbAskResponse> {
+  return knowledgePost<KbAskResponse>('/api/v1/reference-docs/ask', payload);
 }

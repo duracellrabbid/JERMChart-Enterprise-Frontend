@@ -7,16 +7,23 @@
 import { create } from 'zustand';
 import * as knowledgeApi from '../services/knowledgeApi';
 import type {
+  AgentTurn,
   CitationTarget,
+  KbAskRequest,
+  KbAskResponse,
   KnowledgeScope,
   RetrievalHit,
   ScopedSearchRequest,
+  SynthesisProvider,
 } from '../types/knowledge';
 
 export interface ScopeSessionState {
   query: string;
   hasSearched: boolean;
   hits: RetrievalHit[];
+  turns: AgentTurn[];
+  isAsking: boolean;
+  providerPreference: SynthesisProvider;
   egressMode: string;
   includeSuperseded: boolean;
   documentFamily: string | null;
@@ -29,6 +36,9 @@ export const DEFAULT_SCOPE_SESSION: ScopeSessionState = {
   query: '',
   hasSearched: false,
   hits: [],
+  turns: [],
+  isAsking: false,
+  providerPreference: 'ollama',
   egressMode: 'zero_egress_local',
   includeSuperseded: false,
   documentFamily: null,
@@ -100,11 +110,67 @@ async function executeScopedSearch(
   };
 }
 
-function extractErrorMessage(err: unknown): string {
+function extractErrorMessage(err: unknown, fallback = 'Knowledge search failed'): string {
   if (err instanceof Error && err.message) {
     return err.message;
   }
-  return 'Knowledge search failed';
+  return fallback;
+}
+
+let turnSequence = 0;
+
+function createTurnId(): string {
+  turnSequence += 1;
+  return `turn_${Date.now()}_${turnSequence}`;
+}
+
+async function executeScopedAsk(
+  scope: KnowledgeScope,
+  payload: KbAskRequest
+): Promise<KbAskResponse> {
+  if (scope.kind === 'TRUST') {
+    return knowledgeApi.askTrustCorpus(scope.trustId, payload);
+  }
+  return knowledgeApi.askOrgReferenceCorpus(payload);
+}
+
+function resolveAskEgressMode(response: KbAskResponse): string {
+  if (response.egress_mode) {
+    return response.egress_mode;
+  }
+  return response.provider_used === 'gemini' ? 'external_llm_gemini' : 'zero_egress_local';
+}
+
+function buildAgentTurn(question: string, response: KbAskResponse): AgentTurn {
+  return {
+    id: createTurnId(),
+    question,
+    answerText: response.answer_text,
+    insufficientEvidence: response.insufficient_evidence,
+    claims: response.claims,
+    citations: response.citations,
+    providerUsed: response.provider_used,
+    egressMode: resolveAskEgressMode(response),
+    toolTraces: [],
+    tier2Proposals: [],
+  };
+}
+
+function updateTurnProposals(
+  turn: AgentTurn,
+  turnId: string,
+  proposalId: string,
+  decision: 'approved' | 'rejected'
+): AgentTurn {
+  if (turn.id !== turnId) {
+    return turn;
+  }
+  return {
+    ...turn,
+    tier2Proposals: turn.tier2Proposals.map((proposal) =>
+      proposal.id === proposalId ? { ...proposal, status: decision } : proposal
+    ),
+  };
 }
 
 export interface KnowledgeStoreState {
@@ -116,7 +182,18 @@ export interface KnowledgeStoreState {
   setScope: (scopeKey: string, locked?: boolean) => void;
   setIncludeSuperseded: (val: boolean) => void;
   setDocumentFamily: (val: string | null) => void;
+  setProviderPreference: (provider: SynthesisProvider) => void;
   search: (queryText: string, scope: KnowledgeScope) => Promise<RetrievalHit[]>;
+  ask: (
+    question: string,
+    scope: KnowledgeScope,
+    provider?: SynthesisProvider
+  ) => Promise<AgentTurn | null>;
+  resolveTier2Proposal: (
+    turnId: string,
+    proposalId: string,
+    decision: 'approved' | 'rejected'
+  ) => void;
   selectCitation: (citation: CitationTarget | null) => void;
   setPendingResearchScope: (scopeKey: string | null) => void;
   clearError: () => void;
@@ -168,6 +245,25 @@ export const useKnowledgeStore = create<KnowledgeStoreState>((set, get) => ({
         documentFamily: val || null,
       }),
     })),
+
+  setProviderPreference: (provider) =>
+    set((state) => ({
+      sessions: patchScopeSession(state.sessions, state.activeScopeKey, {
+        providerPreference: provider,
+      }),
+    })),
+
+  resolveTier2Proposal: (turnId, proposalId, decision) =>
+    set((state) => {
+      const current = getSessionForScope(state.sessions, state.activeScopeKey);
+      return {
+        sessions: patchScopeSession(state.sessions, state.activeScopeKey, {
+          turns: current.turns.map((turn) =>
+            updateTurnProposals(turn, turnId, proposalId, decision)
+          ),
+        }),
+      };
+    }),
 
   selectCitation: (citation) =>
     set((state) => ({
@@ -243,6 +339,71 @@ export const useKnowledgeStore = create<KnowledgeStoreState>((set, get) => ({
         }),
       }));
       return [];
+    }
+  },
+
+  ask: async (question, scope, provider) => {
+    const scopeKey = toScopeKey(scope);
+    const lockedKey = get().lockedScopeKey;
+    if (lockedKey && lockedKey !== scopeKey) {
+      set((state) => ({
+        sessions: patchScopeSession(state.sessions, lockedKey, {
+          error: 'Cross-trust Q&A is blocked while locked to the active chart Trust.',
+        }),
+      }));
+      return null;
+    }
+
+    const trimmed = question.trim();
+    if (!trimmed) {
+      set((state) => ({
+        activeScopeKey: scopeKey,
+        sessions: patchScopeSession(state.sessions, scopeKey, {
+          error: 'Please enter a question.',
+        }),
+      }));
+      return null;
+    }
+
+    const current = getSessionForScope(get().sessions, scopeKey);
+    const selectedProvider = provider ?? current.providerPreference;
+    const requestPayload: KbAskRequest = {
+      question: trimmed,
+      include_superseded: current.includeSuperseded,
+      document_family: current.documentFamily,
+      provider: selectedProvider,
+    };
+
+    set((state) => ({
+      activeScopeKey: scopeKey,
+      sessions: patchScopeSession(state.sessions, scopeKey, {
+        isAsking: true,
+        error: null,
+      }),
+    }));
+
+    try {
+      const response = await executeScopedAsk(scope, requestPayload);
+      const turn = buildAgentTurn(trimmed, response);
+      set((state) => {
+        const latest = getSessionForScope(state.sessions, scopeKey);
+        return {
+          sessions: patchScopeSession(state.sessions, scopeKey, {
+            turns: [...latest.turns, turn],
+            egressMode: turn.egressMode,
+            isAsking: false,
+          }),
+        };
+      });
+      return turn;
+    } catch (err) {
+      set((state) => ({
+        sessions: patchScopeSession(state.sessions, scopeKey, {
+          isAsking: false,
+          error: extractErrorMessage(err, 'Knowledge Q&A failed'),
+        }),
+      }));
+      return null;
     }
   },
 

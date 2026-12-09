@@ -3,6 +3,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { KnowledgeHarness } from '../KnowledgeHarness';
 import { useKnowledgeStore } from '../../../store/useKnowledgeStore';
+import { useFeatureFlagsStore } from '../../../store/useFeatureFlagsStore';
 import * as knowledgeApi from '../../../services/knowledgeApi';
 import type { TrustSummary } from '../../../types/docstore';
 import type { RetrievalHit } from '../../../types/knowledge';
@@ -10,6 +11,8 @@ import type { RetrievalHit } from '../../../types/knowledge';
 vi.mock('../../../services/knowledgeApi', () => ({
   searchTrustCorpus: vi.fn(),
   searchOrgReferenceCorpus: vi.fn(),
+  askTrustCorpus: vi.fn(),
+  askOrgReferenceCorpus: vi.fn(),
 }));
 
 const trusts: TrustSummary[] = [
@@ -73,6 +76,7 @@ describe('KnowledgeHarness Core (TDD)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     useKnowledgeStore.getState().reset();
+    useFeatureFlagsStore.getState().resetFeatureFlags();
   });
 
   it('renders ScopeSecurityHeader, executes scoped search, renders Trust Vault vs Org Reference & SUPERSEDED badges, enforces XSS plain text, Gold rail, and Sky Jump to p.X', async () => {
@@ -289,5 +293,115 @@ describe('KnowledgeHarness Core (TDD)', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Search$/i }));
     fireEvent.click(await screen.findByRole('button', { name: /Jump to p\.11/i }));
     expect(onInspectRef).toHaveBeenCalledWith(supersededRefHit);
+  });
+
+  it('gates Grounded Q&A mode behind FeatureGate kb_chat and wires AgentThreadPanel citations and Tier-2 READ_ONLY controls', async () => {
+    vi.mocked(knowledgeApi.askTrustCorpus).mockResolvedValueOnce({
+      corpus_type: 'CLIENT_TRUST',
+      trust_id: 'trust_alpha',
+      answer_text: 'The Protector may appoint successor Trustees [1].',
+      insufficient_evidence: false,
+      claims: [
+        {
+          statement: 'The Protector may appoint successor Trustees.',
+          doc_id: 'doc_1',
+          chunk_id: 'chk_vault_1',
+          page_start: 4,
+          clause_ref: 'Clause 7.2',
+        },
+      ],
+      citations: [trustVaultHit.provenance],
+      provider_used: 'ollama',
+      egress_mode: 'zero_egress_local',
+    });
+
+    // When kb_chat is false, Grounded Q&A mode tab is hidden
+    useFeatureFlagsStore.setState({
+      flags: { docstore: true, rag_ingestion: false, rag_search: true, kb_chat: false },
+      loaded: true,
+    });
+    const onInspect = vi.fn();
+
+    const { rerender } = render(
+      <KnowledgeHarness
+        surface="chart-pane"
+        trusts={trusts}
+        lockedTrustId="trust_alpha"
+        chartPermission="READ_ONLY"
+        onInspectCitation={onInspect}
+      />
+    );
+    expect(screen.queryByRole('tab', { name: /Grounded Q&A/i })).not.toBeInTheDocument();
+
+    // Enable kb_chat -> Grounded Q&A mode tab appears and switches cleanly
+    useFeatureFlagsStore.setState({
+      flags: { docstore: true, rag_ingestion: false, rag_search: true, kb_chat: true },
+      loaded: true,
+    });
+    rerender(
+      <KnowledgeHarness
+        surface="chart-pane"
+        trusts={trusts}
+        lockedTrustId="trust_alpha"
+        chartPermission="READ_ONLY"
+        onInspectCitation={onInspect}
+      />
+    );
+
+    const qaTab = screen.getByRole('tab', { name: /Grounded Q&A/i });
+    fireEvent.click(qaTab);
+
+    fireEvent.change(screen.getByLabelText(/Synthesis Provider/i), {
+      target: { value: 'ollama' },
+    });
+    fireEvent.change(screen.getByLabelText(/Grounded Q&A question/i), {
+      target: { value: 'Who appoints successor Trustees?' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /^Ask$/i }));
+
+    const chip = await screen.findByRole('button', { name: '[1]' });
+    fireEvent.click(chip);
+    expect(onInspect).toHaveBeenCalledWith(
+      expect.objectContaining({
+        chunk_id: 'chk_vault_1',
+        provenance: trustVaultHit.provenance,
+      })
+    );
+
+    // Switch back to Search mode
+    fireEvent.click(screen.getByRole('tab', { name: /^Search$/i }));
+    expect(screen.getByLabelText(/Knowledge search query/i)).toBeInTheDocument();
+
+    // Fallback chunkId when no claim matches doc_id+page_start
+    useKnowledgeStore.setState((state) => ({
+      sessions: {
+        ...state.sessions,
+        trust_alpha: {
+          ...state.sessions.trust_alpha,
+          turns: [
+            {
+              id: 'turn_fallback',
+              question: 'Fallback?',
+              answerText: 'Cited [1].',
+              insufficientEvidence: false,
+              claims: [],
+              citations: [trustVaultHit.provenance],
+              providerUsed: 'ollama',
+              egressMode: 'zero_egress_local',
+              toolTraces: [],
+              tier2Proposals: [],
+            },
+          ],
+        },
+      },
+    }));
+    fireEvent.click(screen.getByRole('tab', { name: /Grounded Q&A/i }));
+    fireEvent.click(screen.getByRole('button', { name: '[1]' }));
+    expect(onInspect).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        chunk_id: 'citation:doc_1:4',
+        provenance: trustVaultHit.provenance,
+      })
+    );
   });
 });

@@ -8,6 +8,8 @@ import type { RetrievalHit, ScopedSearchResponse } from '../../types/knowledge';
 vi.mock('../../services/knowledgeApi', () => ({
   searchTrustCorpus: vi.fn(),
   searchOrgReferenceCorpus: vi.fn(),
+  askTrustCorpus: vi.fn(),
+  askOrgReferenceCorpus: vi.fn(),
 }));
 
 vi.mock('../../services/enterpriseApi', () => ({
@@ -277,5 +279,146 @@ describe('useKnowledgeStore (TDD)', () => {
     expect(wiped.lockedScopeKey).toBeNull();
     expect(wiped.pendingResearchScope).toBeNull();
     expect(wiped.sessions).toEqual({});
+  });
+
+  it('asks grounded questions per scope, tracks providerPreference, resolves Tier-2 proposals, and blocks cross-trust ask when locked', async () => {
+    vi.mocked(knowledgeApi.askTrustCorpus).mockResolvedValueOnce({
+      corpus_type: 'CLIENT_TRUST',
+      trust_id: 'trust_a',
+      answer_text: 'Trustees hold discretionary power [1].',
+      insufficient_evidence: false,
+      claims: [
+        {
+          statement: 'Trustees hold discretionary power.',
+          doc_id: 'doc_trust_1',
+          chunk_id: 'chk_trust_1',
+          page_start: 3,
+          clause_ref: 'Clause 4.1',
+        },
+      ],
+      citations: [trustHit.provenance],
+      provider_used: 'ollama',
+      egress_mode: 'zero_egress_local',
+    });
+    vi.mocked(knowledgeApi.askOrgReferenceCorpus).mockResolvedValueOnce({
+      corpus_type: 'ORG_REFERENCE',
+      trust_id: null,
+      answer_text: 'Deliberations must be minuted [1].',
+      insufficient_evidence: false,
+      claims: [],
+      citations: [orgRefHit.provenance],
+      provider_used: 'gemini',
+      egress_mode: '',
+    });
+
+    useKnowledgeStore.getState().setScope('trust_a');
+    useKnowledgeStore.getState().setIncludeSuperseded(true);
+    useKnowledgeStore.getState().setDocumentFamily('trust_deed');
+
+    // Empty question fails validation cleanly
+    const blankTurn = await useKnowledgeStore
+      .getState()
+      .ask('   ', { kind: 'TRUST', trustId: 'trust_a', trustName: 'Trust A' });
+    expect(blankTurn).toBeNull();
+    expect(selectActiveSession(useKnowledgeStore.getState()).error).toBe('Please enter a question.');
+
+    // Ask trust scope
+    const trustTurn = await useKnowledgeStore
+      .getState()
+      .ask('  Who holds discretionary power?  ', {
+        kind: 'TRUST',
+        trustId: 'trust_a',
+        trustName: 'Trust A',
+      });
+    expect(trustTurn).not.toBeNull();
+    expect(knowledgeApi.askTrustCorpus).toHaveBeenCalledWith('trust_a', {
+      question: 'Who holds discretionary power?',
+      include_superseded: true,
+      document_family: 'trust_deed',
+      provider: 'ollama',
+    });
+
+    // Attach a pending Tier-2 proposal and resolve it
+    useKnowledgeStore.setState((state) => ({
+      sessions: {
+        ...state.sessions,
+        trust_a: {
+          ...state.sessions.trust_a,
+          turns: [
+            {
+              ...state.sessions.trust_a.turns[0],
+              tier2Proposals: [
+                {
+                  id: 'prop_1',
+                  toolName: 'propose_chart_diff',
+                  summary: 'Add node',
+                  diffPreview: '+ node',
+                  status: 'pending',
+                },
+                {
+                  id: 'prop_2',
+                  toolName: 'draft_memo_export',
+                  summary: 'Draft memo',
+                  diffPreview: '+ memo',
+                  status: 'pending',
+                },
+              ],
+            },
+          ],
+        },
+      },
+    }));
+    useKnowledgeStore.getState().resolveTier2Proposal(trustTurn!.id, 'prop_1', 'approved');
+    useKnowledgeStore.getState().resolveTier2Proposal('other_turn', 'prop_1', 'rejected');
+    const updatedTurns = selectActiveSession(useKnowledgeStore.getState()).turns;
+    expect(updatedTurns[0].tier2Proposals[0].status).toBe('approved');
+    expect(updatedTurns[0].tier2Proposals[1].status).toBe('pending');
+
+    // Switch to ORG_REFERENCE, change providerPreference to gemini, ask org reference
+    useKnowledgeStore.getState().setScope('ORG_REFERENCE');
+    useKnowledgeStore.getState().setProviderPreference('gemini');
+    const refTurn = await useKnowledgeStore
+      .getState()
+      .ask('What are minutes rules?', { kind: 'ORG_REFERENCE' });
+    expect(refTurn?.egressMode).toBe('external_llm_gemini');
+    expect(selectActiveSession(useKnowledgeStore.getState()).egressMode).toBe('external_llm_gemini');
+
+    // Empty egress_mode with ollama falls back to zero_egress_local
+    vi.mocked(knowledgeApi.askOrgReferenceCorpus).mockResolvedValueOnce({
+      corpus_type: 'ORG_REFERENCE',
+      trust_id: null,
+      answer_text: 'Local answer',
+      insufficient_evidence: false,
+      claims: [],
+      citations: [],
+      provider_used: 'ollama',
+      egress_mode: '',
+    });
+    const localFallbackTurn = await useKnowledgeStore
+      .getState()
+      .ask('Local fallback?', { kind: 'ORG_REFERENCE' }, 'ollama');
+    expect(localFallbackTurn?.egressMode).toBe('zero_egress_local');
+
+    // Error handling: Error instance and non-Error
+    vi.mocked(knowledgeApi.askOrgReferenceCorpus).mockRejectedValueOnce(
+      new Error('GEMINI_SYNTHESIS_DISABLED')
+    );
+    const errTurn1 = await useKnowledgeStore
+      .getState()
+      .ask('test err', { kind: 'ORG_REFERENCE' }, 'gemini');
+    expect(errTurn1).toBeNull();
+    expect(selectActiveSession(useKnowledgeStore.getState()).error).toBe('GEMINI_SYNTHESIS_DISABLED');
+
+    vi.mocked(knowledgeApi.askOrgReferenceCorpus).mockRejectedValueOnce('unexpected');
+    await useKnowledgeStore.getState().ask('test err 2', { kind: 'ORG_REFERENCE' }, 'ollama');
+    expect(selectActiveSession(useKnowledgeStore.getState()).error).toBe('Knowledge Q&A failed');
+
+    // Locked cross-trust ask is blocked
+    useKnowledgeStore.getState().setScope('trust_locked', true);
+    const blocked = await useKnowledgeStore
+      .getState()
+      .ask('cross trust', { kind: 'TRUST', trustId: 'trust_other', trustName: 'Other' });
+    expect(blocked).toBeNull();
+    expect(selectActiveSession(useKnowledgeStore.getState()).error).toMatch(/locked/i);
   });
 });

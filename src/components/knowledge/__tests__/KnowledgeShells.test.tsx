@@ -31,6 +31,8 @@ vi.mock('pdfjs-dist', () => ({
 vi.mock('../../../services/knowledgeApi', () => ({
   searchTrustCorpus: vi.fn(),
   searchOrgReferenceCorpus: vi.fn(),
+  askTrustCorpus: vi.fn(),
+  askOrgReferenceCorpus: vi.fn(),
 }));
 
 vi.mock('../../../services/docstoreApi', () => ({

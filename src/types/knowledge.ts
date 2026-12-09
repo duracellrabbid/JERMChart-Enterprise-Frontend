@@ -64,3 +64,61 @@ export interface ViewerHighlightCitation {
   clauseRef?: string | null;
   corpusType?: CorpusType;
 }
+
+export type SynthesisProvider = 'ollama' | 'gemini';
+
+export interface KbAskRequest {
+  question: string;
+  top_k?: number;
+  include_superseded?: boolean;
+  document_family?: string | null;
+  provider?: SynthesisProvider;
+}
+
+export interface GroundedClaim {
+  statement: string;
+  doc_id: string;
+  chunk_id: string;
+  page_start: number;
+  clause_ref: string | null;
+}
+
+export interface KbAskResponse {
+  corpus_type: CorpusType;
+  trust_id: string | null;
+  answer_text: string;
+  insufficient_evidence: boolean;
+  claims: GroundedClaim[];
+  citations: CitationProvenance[];
+  provider_used: SynthesisProvider;
+  egress_mode: string;
+}
+
+export interface ToolExecutionTrace {
+  tool_name: string;
+  tier: 'tier1_read_only';
+  scope_label: string;
+  result_count: number;
+  duration_ms: number;
+}
+
+export interface Tier2Proposal {
+  id: string;
+  toolName: string;
+  summary: string;
+  diffPreview: string;
+  status: 'pending' | 'approved' | 'rejected';
+}
+
+export interface AgentTurn {
+  id: string;
+  question: string;
+  answerText: string;
+  insufficientEvidence: boolean;
+  claims: GroundedClaim[];
+  citations: CitationProvenance[];
+  providerUsed: SynthesisProvider;
+  egressMode: string;
+  toolTraces: ToolExecutionTrace[];
+  tier2Proposals: Tier2Proposal[];
+}

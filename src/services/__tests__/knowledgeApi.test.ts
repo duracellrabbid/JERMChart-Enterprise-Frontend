@@ -1,6 +1,11 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { searchTrustCorpus, searchOrgReferenceCorpus } from '../knowledgeApi';
-import type { ScopedSearchResponse } from '../../types/knowledge';
+import {
+  searchTrustCorpus,
+  searchOrgReferenceCorpus,
+  askTrustCorpus,
+  askOrgReferenceCorpus,
+} from '../knowledgeApi';
+import type { KbAskResponse, ScopedSearchResponse } from '../../types/knowledge';
 
 describe('knowledgeApi (TDD)', () => {
   const fetchMock = vi.fn();
@@ -132,5 +137,73 @@ describe('knowledgeApi (TDD)', () => {
       json: vi.fn().mockResolvedValue(null),
     });
     await expect(searchOrgReferenceCorpus({ query: 'test' })).rejects.toThrow('Service Unavailable');
+  });
+
+  it('askTrustCorpus and askOrgReferenceCorpus post KbAskRequest to /ask endpoints', async () => {
+    const mockAskResp: KbAskResponse = {
+      corpus_type: 'CLIENT_TRUST',
+      trust_id: 'trust/1',
+      answer_text: 'The Protector may appoint Trustees [1].',
+      insufficient_evidence: false,
+      claims: [
+        {
+          statement: 'The Protector may appoint Trustees.',
+          doc_id: 'doc_1',
+          chunk_id: 'chk_1',
+          page_start: 4,
+          clause_ref: 'Clause 7.2',
+        },
+      ],
+      citations: [],
+      provider_used: 'ollama',
+      egress_mode: 'zero_egress_local',
+    };
+
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: vi.fn().mockResolvedValue(mockAskResp),
+    });
+
+    const trustRes = await askTrustCorpus('trust/1', {
+      question: 'Who appoints trustees?',
+      provider: 'ollama',
+    });
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/v1/trusts/trust%2F1/ask',
+      expect.objectContaining({
+        method: 'POST',
+        credentials: 'include',
+        body: JSON.stringify({ question: 'Who appoints trustees?', provider: 'ollama' }),
+      })
+    );
+    expect(trustRes).toEqual(mockAskResp);
+
+    const mockRefResp: KbAskResponse = {
+      ...mockAskResp,
+      corpus_type: 'ORG_REFERENCE',
+      trust_id: null,
+      provider_used: 'gemini',
+      egress_mode: 'external_llm_gemini',
+    };
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: vi.fn().mockResolvedValue(mockRefResp),
+    });
+
+    const refRes = await askOrgReferenceCorpus({
+      question: 'What is the guidance?',
+      provider: 'gemini',
+    });
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/v1/reference-docs/ask',
+      expect.objectContaining({
+        method: 'POST',
+        credentials: 'include',
+        body: JSON.stringify({ question: 'What is the guidance?', provider: 'gemini' }),
+      })
+    );
+    expect(refRes).toEqual(mockRefResp);
   });
 });
