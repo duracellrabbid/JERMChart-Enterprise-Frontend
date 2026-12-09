@@ -21,12 +21,14 @@ import {
   FolderLock,
   BookOpen,
   FileUp,
+  Search,
 } from 'lucide-react';
 import type { ChartSummaryItem, EnterpriseUser } from '../../types/enterprise';
 import { ThemeToggle } from '@client/components/common/ThemeToggle';
 import { useEnterpriseStore } from '../../store/useEnterpriseStore';
 import { useDocStore } from '../../store/useDocStore';
 import { useFeatureFlagsStore } from '../../store/useFeatureFlagsStore';
+import { useKnowledgeStore } from '../../store/useKnowledgeStore';
 import { FeatureGate } from '../common/FeatureGate';
 import { useAccessibleModal } from '../common/useAccessibleModal';
 import { VaultLoadingOverlay } from '../common/VaultLoadingOverlay';
@@ -37,8 +39,9 @@ import { AccountSecurityModal } from './AccountSecurityModal';
 import { TrustWorkspaceView } from '../docstore/TrustWorkspaceView';
 import { AdminReferenceLibraryView } from '../docstore/AdminReferenceLibraryView';
 import { DocumentIngestionView } from '../ingestion/DocumentIngestionView';
+import { KnowledgeResearchPage } from '../knowledge/KnowledgeResearchPage';
 
-type DashboardTab = 'charts' | 'trust_vault' | 'reference_library' | 'ingestion';
+type DashboardTab = 'charts' | 'trust_vault' | 'reference_library' | 'ingestion' | 'research';
 
 interface DashboardHeaderProps {
   currentUser: EnterpriseUser | null;
@@ -491,34 +494,46 @@ const DashboardNavTabs: React.FC<DashboardNavTabsProps> = ({
         <FileSpreadsheet className="w-3.5 h-3.5" />
         <span>Structure Charts</span>
       </button>
-      <button
-        type="button"
-        onClick={() => onSelectTab('trust_vault')}
-        className={tabStyle('trust_vault')}
-      >
-        <FolderLock className="w-3.5 h-3.5" />
-        <span>Trust Vault</span>
-      </button>
-      <button
-        type="button"
-        onClick={() => onSelectTab('reference_library')}
-        className={tabStyle('reference_library')}
-      >
-        <BookOpen className="w-3.5 h-3.5" />
-        <span>Reference Library</span>
-      </button>
-      {canAccessIngestion && (
-        <FeatureGate feature="rag_ingestion">
-          <button
-            type="button"
-            onClick={() => onSelectTab('ingestion')}
-            className={tabStyle('ingestion')}
-          >
-            <FileUp className="w-3.5 h-3.5" />
-            <span>Ingestion</span>
-          </button>
-        </FeatureGate>
-      )}
+      <FeatureGate feature="docstore">
+        <button
+          type="button"
+          onClick={() => onSelectTab('trust_vault')}
+          className={tabStyle('trust_vault')}
+        >
+          <FolderLock className="w-3.5 h-3.5" />
+          <span>Trust Vault</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => onSelectTab('reference_library')}
+          className={tabStyle('reference_library')}
+        >
+          <BookOpen className="w-3.5 h-3.5" />
+          <span>Reference Library</span>
+        </button>
+        {canAccessIngestion && (
+          <FeatureGate feature="rag_ingestion">
+            <button
+              type="button"
+              onClick={() => onSelectTab('ingestion')}
+              className={tabStyle('ingestion')}
+            >
+              <FileUp className="w-3.5 h-3.5" />
+              <span>Ingestion</span>
+            </button>
+          </FeatureGate>
+        )}
+      </FeatureGate>
+      <FeatureGate feature="rag_search">
+        <button
+          type="button"
+          onClick={() => onSelectTab('research')}
+          className={tabStyle('research')}
+        >
+          <Search className="w-3.5 h-3.5" />
+          <span>Research</span>
+        </button>
+      </FeatureGate>
     </nav>
   );
 };
@@ -630,8 +645,12 @@ export const EnterpriseDashboard: React.FC = () => {
   const isAdmin = currentUser?.role === 'admin';
   const docstoreEnabled = useFeatureFlagsStore((state) => Boolean(state.flags.docstore));
   const ragIngestionEnabled = useFeatureFlagsStore((state) => Boolean(state.flags.rag_ingestion));
+  const ragSearchEnabled = useFeatureFlagsStore((state) => Boolean(state.flags.rag_search));
   const trusts = useDocStore((state) => state.trusts);
   const loadTrusts = useDocStore((state) => state.loadTrusts);
+  const pendingResearchScope = useKnowledgeStore((state) => state.pendingResearchScope);
+  const setPendingResearchScope = useKnowledgeStore((state) => state.setPendingResearchScope);
+  const setKnowledgeScope = useKnowledgeStore((state) => state.setScope);
   const hasWritableTrust = trusts.some((trust) => trust.permission === 'READ_WRITE');
   const canAccessIngestion = isAdmin || hasWritableTrust;
   const adminCount = users.filter((u) => u.role === 'admin' && u.status !== 'suspended').length;
@@ -668,6 +687,14 @@ export const EnterpriseDashboard: React.FC = () => {
       void loadTrusts();
     }
   }, [docstoreEnabled, ragIngestionEnabled, isAdmin, trusts.length, loadTrusts]);
+
+  useEffect(() => {
+    if (pendingResearchScope && ragSearchEnabled) {
+      setKnowledgeScope(pendingResearchScope, false);
+      setActiveTab('research');
+      setPendingResearchScope(null);
+    }
+  }, [pendingResearchScope, ragSearchEnabled, setKnowledgeScope, setPendingResearchScope]);
 
   return (
     <div className="h-screen w-screen flex flex-col bg-surface-bg text-text-primary font-sans overflow-hidden">
@@ -721,13 +748,13 @@ export const EnterpriseDashboard: React.FC = () => {
           </div>
         )}
 
-        <FeatureGate feature="docstore">
+        {(docstoreEnabled || ragSearchEnabled) && (
           <DashboardNavTabs
             activeTab={activeTab}
             canAccessIngestion={canAccessIngestion}
             onSelectTab={setActiveTab}
           />
-        </FeatureGate>
+        )}
 
         {activeTab === 'charts' && (
           <ChartsSection
@@ -761,6 +788,12 @@ export const EnterpriseDashboard: React.FC = () => {
             <FeatureGate feature="rag_ingestion">
               <DocumentIngestionView />
             </FeatureGate>
+          </FeatureGate>
+        )}
+
+        {activeTab === 'research' && (
+          <FeatureGate feature="rag_search">
+            <KnowledgeResearchPage />
           </FeatureGate>
         )}
       </main>

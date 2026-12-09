@@ -618,4 +618,222 @@ describe('SandboxedDocumentViewer (TDD)', () => {
     unmountPageErr();
     rejectPage(new Error('late page err'));
   });
+
+  it('supports inline mode, highlightCitation page jump, provenance bar, and Legal Highlighter Gold bbox overlay', async () => {
+    const { getPageSpy } = createPdfMock(5);
+    const loadContent = vi.fn().mockResolvedValue(new ArrayBuffer(32));
+
+    const { container, rerender } = render(
+      <SandboxedDocumentViewer
+        inline={true}
+        document={governingDoc}
+        documents={[governingDoc]}
+        contentUrl="/api/v1/trusts/trust_1/documents/doc_v3/content"
+        onClose={vi.fn()}
+        loadContent={loadContent}
+        highlightCitation={{
+          page: 3,
+          bbox: { l: 0.1, t: 0.2, r: 0.85, b: 0.35 },
+          clauseRef: 'Clause 7.2',
+          corpusType: 'CLIENT_TRUST',
+        }}
+      />
+    );
+
+    // Inline mode renders directly without modal dialog backdrop
+    expect(screen.getByTestId('sandboxed-viewer-inline')).toBeInTheDocument();
+    expect(container.querySelector('[role="dialog"]')).toBeNull();
+
+    await waitFor(() => {
+      expect(getPageSpy).toHaveBeenCalledWith(3);
+      expect(screen.getByText(/page 3 of 5/i)).toBeInTheDocument();
+    });
+
+    // Slim provenance bar shows Trust Vault + ACTIVE + Clause / Page
+    const provenanceBar = screen.getByTestId('viewer-provenance-bar');
+    expect(provenanceBar).toHaveTextContent('Trust Vault');
+    expect(provenanceBar).toHaveTextContent('ACTIVE');
+    expect(provenanceBar).toHaveTextContent('Clause 7.2 · Page 3');
+
+    // Legal Highlighter Gold bounding-box overlay on matching page
+    const highlight = screen.getByTestId('pdf-citation-highlight');
+    expect(highlight).toHaveStyle({
+      left: '10%',
+      top: '20%',
+      width: '75%',
+      height: '15%',
+      backgroundColor: 'rgba(217, 119, 6, 0.18)',
+      border: '1.5px solid #d97706',
+    });
+
+    // Navigating away from page 3 hides the highlight overlay
+    fireEvent.click(screen.getByRole('button', { name: /next page/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/page 4 of 5/i)).toBeInTheDocument();
+    });
+    expect(screen.queryByTestId('pdf-citation-highlight')).not.toBeInTheDocument();
+
+    // Updating highlightCitation jumps to new page and supports tuple bbox + ORG_REFERENCE + SUPERSEDED
+    rerender(
+      <SandboxedDocumentViewer
+        inline={true}
+        document={supersededDoc}
+        documents={[supersededDoc]}
+        contentUrl="/api/v1/reference-docs/doc_v1/content"
+        onClose={vi.fn()}
+        loadContent={loadContent}
+        highlightCitation={{
+          page: 2,
+          bbox: [0.05, 0.15, 0.55, 0.45],
+          clauseRef: null,
+          corpusType: 'ORG_REFERENCE',
+        }}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText(/page 2 of 5/i)).toBeInTheDocument();
+    });
+    const updatedBar = screen.getByTestId('viewer-provenance-bar');
+    expect(updatedBar).toHaveTextContent('Org Reference');
+    expect(updatedBar).toHaveTextContent('SUPERSEDED');
+    expect(updatedBar).toHaveTextContent('Page 2');
+
+    const tupleHighlight = screen.getByTestId('pdf-citation-highlight');
+    expect(tupleHighlight).toHaveStyle({ left: '5%', top: '15%', width: '50%', height: '30%' });
+  });
+
+  it('handles alternate bbox formats (x0/y0/x1/y1, x/y/width/height, left/top/width/height, invalid)', async () => {
+    createPdfMock(2);
+    const loadContent = vi.fn().mockResolvedValue(new ArrayBuffer(16));
+
+    const { rerender } = render(
+      <SandboxedDocumentViewer
+        inline={true}
+        document={governingDoc}
+        contentUrl="/api/v1/trusts/trust_1/documents/doc_v3/content"
+        onClose={vi.fn()}
+        loadContent={loadContent}
+        highlightCitation={{
+          page: 1,
+          bbox: { x0: 0.2, y0: 0.1, x1: 0.6, y1: 0.3 },
+        }}
+      />
+    );
+
+    await waitFor(() => expect(screen.getByTestId('pdf-citation-highlight')).toBeInTheDocument());
+    expect(screen.getByTestId('pdf-citation-highlight')).toHaveStyle({
+      left: '20%',
+      top: '10%',
+      width: '40%',
+      height: '20%',
+    });
+
+    rerender(
+      <SandboxedDocumentViewer
+        inline={true}
+        document={governingDoc}
+        contentUrl="/api/v1/trusts/trust_1/documents/doc_v3/content"
+        onClose={vi.fn()}
+        loadContent={loadContent}
+        highlightCitation={{
+          page: 1,
+          bbox: { x: 0.1, y: 0.2, width: 0.3, height: 0.4 },
+        }}
+      />
+    );
+    expect(screen.getByTestId('pdf-citation-highlight')).toHaveStyle({
+      left: '10%',
+      top: '20%',
+      width: '30%',
+      height: '40%',
+    });
+
+    rerender(
+      <SandboxedDocumentViewer
+        inline={true}
+        document={governingDoc}
+        contentUrl="/api/v1/trusts/trust_1/documents/doc_v3/content"
+        onClose={vi.fn()}
+        loadContent={loadContent}
+        highlightCitation={{
+          page: 1,
+          bbox: { left: 0.25, top: 0.25, width: 0.5, height: 0.25 },
+        }}
+      />
+    );
+    expect(screen.getByTestId('pdf-citation-highlight')).toHaveStyle({
+      left: '25%',
+      top: '25%',
+      width: '50%',
+      height: '25%',
+    });
+
+    // Invalid/zero-area or unknown bbox formats render no highlight overlay
+    rerender(
+      <SandboxedDocumentViewer
+        inline={true}
+        document={governingDoc}
+        contentUrl="/api/v1/trusts/trust_1/documents/doc_v3/content"
+        onClose={vi.fn()}
+        loadContent={loadContent}
+        highlightCitation={{
+          page: 1,
+          bbox: { foo: 1, bar: 2 },
+        }}
+      />
+    );
+    expect(screen.queryByTestId('pdf-citation-highlight')).not.toBeInTheDocument();
+
+    rerender(
+      <SandboxedDocumentViewer
+        inline={true}
+        document={governingDoc}
+        contentUrl="/api/v1/trusts/trust_1/documents/doc_v3/content"
+        onClose={vi.fn()}
+        loadContent={loadContent}
+        highlightCitation={{
+          page: 1,
+          bbox: [Number.NaN, 0, 0.5, 0.5],
+        }}
+      />
+    );
+    expect(screen.queryByTestId('pdf-citation-highlight')).not.toBeInTheDocument();
+
+    rerender(
+      <SandboxedDocumentViewer
+        inline={true}
+        document={governingDoc}
+        contentUrl="/api/v1/trusts/trust_1/documents/doc_v3/content"
+        onClose={vi.fn()}
+        loadContent={loadContent}
+        highlightCitation={{
+          page: 1,
+          bbox: [0.5, 0.5, 0.5, 0.8],
+        }}
+      />
+    );
+    expect(screen.queryByTestId('pdf-citation-highlight')).not.toBeInTheDocument();
+
+    // Null bbox and zero-page PDF fallback
+    const { getDocumentSpy } = createPdfMock(0);
+    rerender(
+      <SandboxedDocumentViewer
+        inline={true}
+        document={{ ...governingDoc, id: 'doc_zero_pages' }}
+        contentUrl="/api/v1/trusts/trust_1/documents/doc_zero_pages/content"
+        onClose={vi.fn()}
+        loadContent={loadContent}
+        highlightCitation={{
+          page: 2,
+          bbox: null,
+        }}
+      />
+    );
+    await waitFor(() => {
+      expect(getDocumentSpy).toHaveBeenCalled();
+      expect(screen.getByText(/Page 2 of 1/i)).toBeInTheDocument();
+    });
+    expect(screen.queryByTestId('pdf-citation-highlight')).not.toBeInTheDocument();
+  });
 });

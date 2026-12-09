@@ -6,15 +6,20 @@
  */
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { ArrowLeft, Shield, AlertTriangle } from 'lucide-react';
+import { ArrowLeft, BookOpen, Shield, AlertTriangle } from 'lucide-react';
 import ClientApp from '@client/App';
 import type { EnterpriseOcrAdapter } from '@client/services/ai/aiConfig';
 import { useStructureStore } from '@client/store/useStructureStore';
 import { useEnterpriseStore } from '../../store/useEnterpriseStore';
+import { useDocStore } from '../../store/useDocStore';
+import { useFeatureFlagsStore } from '../../store/useFeatureFlagsStore';
+import { useKnowledgeStore } from '../../store/useKnowledgeStore';
 import * as enterpriseApi from '../../services/enterpriseApi';
 import type { EnterpriseLlmStatus } from '../../types/enterprise';
+import { FeatureGate } from '../common/FeatureGate';
 import { useAccessibleModal } from '../common/useAccessibleModal';
 import { VaultLoadingOverlay } from '../common/VaultLoadingOverlay';
+import { ChartKnowledgePane } from '../knowledge/ChartKnowledgePane';
 
 interface ConflictModalProps {
   isOpen: boolean;
@@ -129,12 +134,18 @@ const UnsavedChangesModal: React.FC<UnsavedChangesModalProps> = ({
 export const EnterpriseChartWorkspace: React.FC = () => {
   const currentUser = useEnterpriseStore((state) => state.currentUser);
   const activeChartId = useEnterpriseStore((state) => state.activeChartId);
+  const activeTrustId = useEnterpriseStore((state) => state.activeTrustId);
+  const charts = useEnterpriseStore((state) => state.charts);
   const activeVersion = useEnterpriseStore((state) => state.activeVersion);
   const activePermission = useEnterpriseStore((state) => state.activePermission);
   const activeChartData = useEnterpriseStore((state) => state.activeChartData);
   const setActiveChart = useEnterpriseStore((state) => state.setActiveChart);
   const saveActiveChart = useEnterpriseStore((state) => state.saveActiveChart);
   const openChart = useEnterpriseStore((state) => state.openChart);
+
+  const trusts = useDocStore((state) => state.trusts);
+  const loadTrusts = useDocStore((state) => state.loadTrusts);
+  const ragSearchEnabled = useFeatureFlagsStore((state) => Boolean(state.flags.rag_search));
 
   const metadata = useStructureStore((state) => state.metadata);
   const entities = useStructureStore((state) => state.entities);
@@ -149,6 +160,8 @@ export const EnterpriseChartWorkspace: React.FC = () => {
   const [showConflictModal, setShowConflictModal] = useState(false);
   const [showDiscardModal, setShowDiscardModal] = useState(false);
   const [llmStatus, setLlmStatus] = useState<EnterpriseLlmStatus | null>(null);
+  const [fetchedTrustId, setFetchedTrustId] = useState<string | null>(null);
+  const [isKnowledgeOpen, setIsKnowledgeOpen] = useState(false);
   const isMountedRef = useRef(false);
 
   // Fetch Enterprise Vision OCR status on mount
@@ -192,6 +205,9 @@ export const EnterpriseChartWorkspace: React.FC = () => {
       setIsWorkspaceLoading(true);
       try {
         const data = await enterpriseApi.getChart(chartId);
+        if (data.trust_id) {
+          setFetchedTrustId(data.trust_id);
+        }
         applyChartToCanvas(data.chart);
       } catch {
         // Handled by store/fallback
@@ -213,9 +229,25 @@ export const EnterpriseChartWorkspace: React.FC = () => {
     }
   }, [activeChartId, activeChartData, applyChartToCanvas, loadChartData]);
 
-  // Determine dirty state
+  useEffect(() => {
+    if (isKnowledgeOpen && ragSearchEnabled && trusts.length === 0) {
+      void loadTrusts();
+    }
+  }, [isKnowledgeOpen, ragSearchEnabled, trusts.length, loadTrusts]);
+
+  const activeChartTrustId =
+    activeTrustId ?? fetchedTrustId ?? charts.find((c) => c.id === activeChartId)?.trust_id ?? null;
+  const activeChartTrustName = trusts.find((t) => t.id === activeChartTrustId)?.name;
+
+  const handleExpandKnowledgeToStandalone = () => {
+    useKnowledgeStore.getState().setPendingResearchScope(activeChartTrustId || 'ORG_REFERENCE');
+    handleBackToDashboard();
+  };
+
+  // Determine dirty state (READ_ONLY charts cannot be mutated or saved)
+  const isReadOnly = activePermission === 'READ_ONLY';
   const currentSnapshot = JSON.stringify({ metadata, entities, relationships });
-  const hasUnsavedChanges = savedSnapshot !== '' && currentSnapshot !== savedSnapshot;
+  const hasUnsavedChanges = !isReadOnly && savedSnapshot !== '' && currentSnapshot !== savedSnapshot;
 
   const handleBackToDashboard = () => {
     if (hasUnsavedChanges) {
@@ -269,11 +301,26 @@ export const EnterpriseChartWorkspace: React.FC = () => {
     </button>
   );
 
-  // Header Right Slot: Permission Badge & Save Button
-  const isReadOnly = activePermission === 'READ_ONLY';
+  // Header Right Slot: Knowledge Toggle, Permission Badge & Save Button
   const versionLabel = activeVersion ?? 1;
   const headerRightSlot = (
     <div className="flex items-center gap-2 shrink-0">
+      <FeatureGate feature="rag_search">
+        <button
+          type="button"
+          onClick={() => setIsKnowledgeOpen((prev) => !prev)}
+          aria-pressed={isKnowledgeOpen}
+          className={`inline-flex items-center justify-center gap-1.5 h-8 px-2.5 text-xs font-semibold rounded-sm border whitespace-nowrap shrink-0 transition cursor-pointer ${
+            isKnowledgeOpen
+              ? 'bg-accent-primary text-accent-primary-fg border-accent-primary'
+              : 'bg-surface-card hover:bg-surface-hover text-text-primary border-border-subtle hover:border-accent-primary/50'
+          }`}
+        >
+          <BookOpen className="w-3.5 h-3.5 shrink-0" />
+          <span>Knowledge</span>
+        </button>
+      </FeatureGate>
+
       <span
         className={`inline-flex items-center justify-center gap-1.5 h-8 px-2.5 text-xs font-semibold rounded-sm whitespace-nowrap shrink-0 ${
           isReadOnly
@@ -329,13 +376,26 @@ export const EnterpriseChartWorkspace: React.FC = () => {
   };
 
   return (
-    <div className="h-screen w-screen flex flex-col overflow-hidden relative">
-      <ClientApp
-        headerLeftSlot={headerLeftSlot}
-        headerRightSlot={headerRightSlot}
-        hideSettingsButton={true}
-        enterpriseOcr={enterpriseOcr}
-      />
+    <div className="h-screen w-screen flex flex-row overflow-hidden relative">
+      <div className="flex-1 min-w-0 h-full flex flex-col overflow-hidden">
+        <ClientApp
+          headerLeftSlot={headerLeftSlot}
+          headerRightSlot={headerRightSlot}
+          hideSettingsButton={true}
+          enterpriseOcr={enterpriseOcr}
+        />
+      </div>
+
+      <FeatureGate feature="rag_search">
+        <ChartKnowledgePane
+          isOpen={isKnowledgeOpen}
+          trustId={activeChartTrustId}
+          trustName={activeChartTrustName}
+          permission={activePermission || 'READ_ONLY'}
+          onClose={() => setIsKnowledgeOpen(false)}
+          onExpandToStandalone={handleExpandKnowledgeToStandalone}
+        />
+      </FeatureGate>
 
       {isWorkspaceLoading && (
         <VaultLoadingOverlay subtitle="Initializing structure canvas..." />

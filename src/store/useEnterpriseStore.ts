@@ -20,6 +20,7 @@ import * as enterpriseApi from '../services/enterpriseApi';
 import { useDocStore } from './useDocStore';
 import { useFeatureFlagsStore } from './useFeatureFlagsStore';
 import { useIngestionStore } from './useIngestionStore';
+import { useKnowledgeStore } from './useKnowledgeStore';
 
 export interface EnterpriseState {
   // State
@@ -30,6 +31,7 @@ export interface EnterpriseState {
   users: EnterpriseUser[];
   charts: ChartSummaryItem[];
   activeChartId: string | null;
+  activeTrustId: string | null;
   activeVersion: number | null;
   activePermission: ChartPermission | null;
   activeChartData: any | null;
@@ -77,6 +79,7 @@ const initialState = {
   users: [] as EnterpriseUser[],
   charts: [] as ChartSummaryItem[],
   activeChartId: null as string | null,
+  activeTrustId: null as string | null,
   activeVersion: null as number | null,
   activePermission: null as ChartPermission | null,
   activeChartData: null as any | null,
@@ -120,6 +123,7 @@ export const useEnterpriseStore = create<EnterpriseState>((set, get) => ({
   setActiveChart: (chartId, version, permission) =>
     set((state) => ({
       activeChartId: chartId,
+      activeTrustId: chartId === null ? null : state.activeTrustId,
       activeVersion: version,
       activePermission: permission,
       activeChartData: chartId === null ? null : state.activeChartData,
@@ -130,6 +134,7 @@ export const useEnterpriseStore = create<EnterpriseState>((set, get) => ({
     useFeatureFlagsStore.getState().resetFeatureFlags();
     useDocStore.getState().reset();
     useIngestionStore.getState().reset();
+    useKnowledgeStore.getState().reset();
   },
 
   checkSession: async () => {
@@ -246,6 +251,7 @@ export const useEnterpriseStore = create<EnterpriseState>((set, get) => ({
       useFeatureFlagsStore.getState().resetFeatureFlags();
       useDocStore.getState().reset();
       useIngestionStore.getState().reset();
+      useKnowledgeStore.getState().reset();
     }
   },
 
@@ -328,6 +334,7 @@ export const useEnterpriseStore = create<EnterpriseState>((set, get) => ({
       const data = await enterpriseApi.getChart(chartId);
       set({
         activeChartId: data.id,
+        activeTrustId: data.trust_id ?? null,
         activeVersion: data.version,
         activePermission: data.permission || 'READ_ONLY',
         activeChartData: data.chart ?? null,
@@ -391,6 +398,7 @@ export const useEnterpriseStore = create<EnterpriseState>((set, get) => ({
         return {
           charts: state.charts.filter((c) => c.id !== chartId),
           activeChartId: isActive ? null : state.activeChartId,
+          activeTrustId: isActive ? null : state.activeTrustId,
           activeVersion: isActive ? null : state.activeVersion,
           activePermission: isActive ? null : state.activePermission,
           activeChartData: isActive ? null : state.activeChartData,

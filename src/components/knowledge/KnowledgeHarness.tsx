@@ -1,0 +1,210 @@
+/**
+ * Shared KnowledgeHarness Core mounted across both standalone KnowledgeResearchPage
+ * and ChartKnowledgePane dock. Enforces strict single-Trust scope isolation,
+ * plain-text rendering, and READ_ONLY awareness.
+ * Adheres strictly to Rule 4 (cognitive complexity < 15) and Rule 5 (zero regex).
+ */
+
+import React, { useEffect, useMemo, useState } from 'react';
+import { AlertCircle, Maximize2, Search, Shield, X } from 'lucide-react';
+import { selectActiveSession, useKnowledgeStore } from '../../store/useKnowledgeStore';
+import type { TrustSummary } from '../../types/docstore';
+import type { KnowledgeScope, RetrievalHit } from '../../types/knowledge';
+import { RetrievalResultList } from './RetrievalResultList';
+import { ScopeSecurityHeader } from './ScopeSecurityHeader';
+
+export interface KnowledgeHarnessProps {
+  surface: 'standalone' | 'chart-pane';
+  trusts: TrustSummary[];
+  lockedTrustId?: string;
+  lockedTrustName?: string;
+  chartPermission?: 'READ_ONLY' | 'READ_WRITE';
+  onInspectCitation: (hit: RetrievalHit) => void;
+  onExpandToStandalone?: () => void;
+}
+
+function resolveScope(
+  activeScopeKey: string,
+  trusts: TrustSummary[],
+  lockedTrustId?: string,
+  lockedTrustName?: string
+): KnowledgeScope {
+  if (lockedTrustId) {
+    const matched = trusts.find((t) => t.id === lockedTrustId);
+    return {
+      kind: 'TRUST',
+      trustId: lockedTrustId,
+      trustName: matched?.name || lockedTrustName || 'Active Trust',
+    };
+  }
+
+  if (activeScopeKey !== 'ORG_REFERENCE') {
+    const matched = trusts.find((t) => t.id === activeScopeKey);
+    if (matched) {
+      return {
+        kind: 'TRUST',
+        trustId: matched.id,
+        trustName: matched.name,
+      };
+    }
+  }
+
+  return { kind: 'ORG_REFERENCE' };
+}
+
+export const KnowledgeHarness: React.FC<KnowledgeHarnessProps> = ({
+  surface,
+  trusts,
+  lockedTrustId,
+  lockedTrustName,
+  chartPermission,
+  onInspectCitation,
+  onExpandToStandalone,
+}) => {
+  const activeScopeKey = useKnowledgeStore((state) => state.activeScopeKey);
+  const session = useKnowledgeStore(selectActiveSession);
+  const setScope = useKnowledgeStore((state) => state.setScope);
+  const setIncludeSuperseded = useKnowledgeStore((state) => state.setIncludeSuperseded);
+  const setDocumentFamily = useKnowledgeStore((state) => state.setDocumentFamily);
+  const search = useKnowledgeStore((state) => state.search);
+  const selectCitation = useKnowledgeStore((state) => state.selectCitation);
+  const clearError = useKnowledgeStore((state) => state.clearError);
+
+  const [queryInput, setQueryInput] = useState(session.query);
+
+  useEffect(() => {
+    if (lockedTrustId) {
+      setScope(lockedTrustId, true);
+    } else {
+      setScope(activeScopeKey, false);
+    }
+  }, [lockedTrustId, activeScopeKey, setScope]);
+
+  useEffect(() => {
+    setQueryInput(session.query);
+  }, [activeScopeKey, session.query]);
+
+  const activeScope = useMemo(
+    () => resolveScope(activeScopeKey, trusts, lockedTrustId, lockedTrustName),
+    [activeScopeKey, trusts, lockedTrustId, lockedTrustName]
+  );
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    void search(queryInput, activeScope);
+  };
+
+  const handleScopeChange = (nextScopeKey: string) => {
+    setQueryInput('');
+    setScope(nextScopeKey, false);
+  };
+
+  const handleInspect = (hit: RetrievalHit) => {
+    selectCitation({
+      chunkId: hit.chunk_id,
+      docId: hit.provenance.doc_id,
+      docTitle: hit.provenance.doc_title,
+      corpusType: hit.provenance.corpus_type,
+      trustId: activeScope.kind === 'TRUST' ? activeScope.trustId : null,
+      page: hit.provenance.page_start,
+      bbox: hit.provenance.bbox,
+      clauseRef: hit.provenance.clause_ref,
+      isSuperseded: hit.provenance.is_superseded,
+    });
+    onInspectCitation(hit);
+  };
+
+  return (
+    <div className="h-full flex flex-col bg-surface-bg overflow-hidden">
+      {surface === 'chart-pane' && (
+        <div className="flex items-center justify-between gap-2 px-4 py-2.5 bg-surface-panel border-b border-border-subtle">
+          <div className="flex items-center gap-2">
+            <h2 className="font-chancery text-xs font-bold text-text-primary">
+              Knowledge Dossier
+            </h2>
+            {chartPermission === 'READ_ONLY' && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold rounded-sm bg-amber-50 text-amber-800 border border-amber-300 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-700/50">
+                <Shield className="w-3 h-3" />
+                <span>Read-Only</span>
+              </span>
+            )}
+          </div>
+          {onExpandToStandalone && (
+            <button
+              type="button"
+              onClick={onExpandToStandalone}
+              className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold rounded-sm border border-border-subtle bg-surface-card hover:bg-surface-hover text-accent-link transition cursor-pointer"
+            >
+              <Maximize2 className="w-3 h-3" />
+              <span>Open in Full Research</span>
+            </button>
+          )}
+        </div>
+      )}
+
+      <ScopeSecurityHeader
+        trusts={trusts}
+        activeScope={activeScope}
+        lockedTrustId={lockedTrustId}
+        egressMode={session.egressMode}
+        includeSuperseded={session.includeSuperseded}
+        documentFamily={session.documentFamily}
+        onChangeScope={lockedTrustId ? undefined : handleScopeChange}
+        onToggleIncludeSuperseded={setIncludeSuperseded}
+        onChangeDocumentFamily={setDocumentFamily}
+      />
+
+      <form
+        onSubmit={handleSubmit}
+        className="flex items-center gap-2 px-4 py-3 bg-surface-panel border-b border-border-subtle"
+      >
+        <input
+          type="text"
+          value={queryInput}
+          onChange={(e) => setQueryInput(e.target.value)}
+          placeholder="Search trust deeds, clauses, or fiduciary guidance..."
+          aria-label="Knowledge search query"
+          className="flex-1 min-w-0 text-xs px-3 py-2 bg-surface-bg border border-border-strong rounded-sm text-text-primary placeholder:text-text-dim focus:outline-none focus:ring-1 focus:ring-accent-primary focus:border-accent-primary"
+        />
+        <button
+          type="submit"
+          disabled={session.isSearching}
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-sm bg-accent-primary hover:bg-accent-primary-hover text-accent-primary-fg border border-accent-primary disabled:opacity-50 transition cursor-pointer shrink-0"
+        >
+          <Search className="w-3.5 h-3.5" />
+          <span>Search</span>
+        </button>
+      </form>
+
+      <div className="flex-1 overflow-y-auto p-4 space-y-3">
+        {session.error && (
+          <div
+            role="alert"
+            className="flex items-center justify-between gap-2 px-3 py-2 text-xs rounded-sm border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-300"
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span className="truncate">{session.error}</span>
+            </div>
+            <button
+              type="button"
+              onClick={clearError}
+              aria-label="Dismiss search error"
+              className="text-rose-700 hover:text-rose-900 dark:text-rose-300 dark:hover:text-white cursor-pointer shrink-0"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
+
+        <RetrievalResultList
+          hits={session.hits}
+          activeCitationChunkId={session.activeCitation?.chunkId ?? null}
+          hasSearched={session.hasSearched}
+          isSearching={session.isSearching}
+          onInspectCitation={handleInspect}
+        />
+      </div>
+    </div>
+  );
+};

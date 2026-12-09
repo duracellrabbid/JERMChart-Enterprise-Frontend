@@ -19,12 +19,20 @@ import {
 } from 'lucide-react';
 import { fetchDocumentContentBlob } from '../../services/docstoreApi';
 import type { DocstoreDocument, DocumentLineageNode } from '../../types/docstore';
+import type { CitationBBox, ViewerHighlightCitation } from '../../types/knowledge';
 import { useAccessibleModal } from '../common/useAccessibleModal';
 
 const IMAGE_MIME_TYPES = new Set(['image/png', 'image/jpeg', 'image/tiff']);
 const MIN_SCALE = 0.5;
 const MAX_SCALE = 2.5;
 const SCALE_STEP = 0.25;
+
+export interface NormalizedBBoxRect {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
 
 export interface SandboxedDocumentViewerProps {
   document: DocstoreDocument | null;
@@ -34,6 +42,70 @@ export interface SandboxedDocumentViewerProps {
   onClose: () => void;
   onSelectDocument?: (doc: DocstoreDocument) => void;
   loadContent?: (url: string, signal?: AbortSignal) => Promise<Blob | ArrayBuffer>;
+  inline?: boolean;
+  highlightCitation?: ViewerHighlightCitation | null;
+}
+
+function clampUnit(value: number): number {
+  return Math.min(1, Math.max(0, value));
+}
+
+function toPercent(value: number): string {
+  return `${Number((value * 100).toFixed(4))}%`;
+}
+
+function clampNormalizedRect(
+  left: number,
+  top: number,
+  width: number,
+  height: number
+): NormalizedBBoxRect | null {
+  const nums = [left, top, width, height];
+  if (nums.some((n) => !Number.isFinite(n)) || width <= 0 || height <= 0) {
+    return null;
+  }
+  const clampedLeft = clampUnit(left);
+  const clampedTop = clampUnit(top);
+  return {
+    left: clampedLeft,
+    top: clampedTop,
+    width: Math.min(1 - clampedLeft, width),
+    height: Math.min(1 - clampedTop, height),
+  };
+}
+
+function extractRecordBbox(bbox: Record<string, number>): NormalizedBBoxRect | null {
+  if ('l' in bbox && 't' in bbox && 'r' in bbox && 'b' in bbox) {
+    return clampNormalizedRect(bbox.l, bbox.t, bbox.r - bbox.l, bbox.b - bbox.t);
+  }
+  if ('x0' in bbox && 'y0' in bbox && 'x1' in bbox && 'y1' in bbox) {
+    return clampNormalizedRect(bbox.x0, bbox.y0, bbox.x1 - bbox.x0, bbox.y1 - bbox.y0);
+  }
+  if ('x' in bbox && 'y' in bbox && 'width' in bbox && 'height' in bbox) {
+    return clampNormalizedRect(bbox.x, bbox.y, bbox.width, bbox.height);
+  }
+  if ('left' in bbox && 'top' in bbox && 'width' in bbox && 'height' in bbox) {
+    return clampNormalizedRect(bbox.left, bbox.top, bbox.width, bbox.height);
+  }
+  return null;
+}
+
+export function normalizeCitationBbox(bbox?: CitationBBox | null): NormalizedBBoxRect | null {
+  if (!bbox) {
+    return null;
+  }
+  if (Array.isArray(bbox)) {
+    const [x0, y0, x1, y1] = bbox;
+    return clampNormalizedRect(x0, y0, x1 - x0, y1 - y0);
+  }
+  return extractRecordBbox(bbox);
+}
+
+function clampPageNumber(page: number, numPages: number): number {
+  if (numPages <= 0) {
+    return Math.max(1, page);
+  }
+  return Math.min(Math.max(1, page), numPages);
 }
 
 function ensurePdfWorkerConfigured(): void {
@@ -217,13 +289,16 @@ async function renderPdfPageToCanvas(
 
 function usePdfCanvasRenderer(
   pdfBuffer: ArrayBuffer | null,
-  canvasRef: React.RefObject<HTMLCanvasElement | null>
+  canvasRef: React.RefObject<HTMLCanvasElement | null>,
+  targetPage?: number
 ) {
   const [pdfDoc, setPdfDoc] = useState<PDFDocumentProxy | null>(null);
   const [numPages, setNumPages] = useState(0);
   const [pageNumber, setPageNumber] = useState(1);
   const [scale, setScale] = useState(1);
   const [renderError, setRenderError] = useState<string | null>(null);
+  const targetPageRef = useRef(targetPage);
+  targetPageRef.current = targetPage;
 
   useEffect(() => {
     if (!pdfBuffer) {
@@ -244,9 +319,10 @@ function usePdfCanvasRenderer(
           void loadingTask.destroy?.();
           return;
         }
+        const initialPage = clampPageNumber(targetPageRef.current ?? 1, loadedDoc.numPages);
         setPdfDoc(loadedDoc);
         setNumPages(loadedDoc.numPages);
-        setPageNumber(1);
+        setPageNumber(initialPage);
         setScale(1);
         setRenderError(null);
       })
@@ -261,6 +337,13 @@ function usePdfCanvasRenderer(
       void loadingTask.destroy?.();
     };
   }, [pdfBuffer]);
+
+  useEffect(() => {
+    if (!pdfDoc || targetPage === undefined) {
+      return;
+    }
+    setPageNumber(clampPageNumber(targetPage, numPages));
+  }, [pdfDoc, numPages, targetPage]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -400,12 +483,59 @@ const PdfToolbar: React.FC<PdfToolbarProps> = ({
   );
 };
 
+interface CitationProvenanceBarProps {
+  doc: DocstoreDocument;
+  highlightCitation: ViewerHighlightCitation;
+}
+
+const CitationProvenanceBar: React.FC<CitationProvenanceBarProps> = ({
+  doc,
+  highlightCitation,
+}) => {
+  const corpusType = highlightCitation.corpusType ?? doc.corpus_type;
+  const isTrustVault = corpusType === 'CLIENT_TRUST';
+  const isSuperseded = doc.status === 'SUPERSEDED';
+  const pageLabel = highlightCitation.clauseRef
+    ? `${highlightCitation.clauseRef} · Page ${highlightCitation.page}`
+    : `Page ${highlightCitation.page}`;
+
+  return (
+    <div
+      data-testid="viewer-provenance-bar"
+      className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 bg-surface-card border-b border-border-subtle text-[11px]"
+    >
+      <div className="flex items-center gap-2">
+        <span
+          className={`px-2 py-0.5 font-semibold rounded-sm border ${
+            isTrustVault
+              ? 'bg-emerald-50 text-emerald-800 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-700/50'
+              : 'bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800/70 dark:text-slate-300 dark:border-slate-700'
+          }`}
+        >
+          {isTrustVault ? 'Trust Vault' : 'Org Reference'}
+        </span>
+        <span
+          className={`px-2 py-0.5 font-semibold rounded-sm border ${
+            isSuperseded
+              ? 'bg-amber-50 text-amber-800 border-amber-300 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-700/50'
+              : 'bg-emerald-50 text-emerald-800 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-700/50'
+          }`}
+        >
+          {isSuperseded ? 'SUPERSEDED' : 'ACTIVE'}
+        </span>
+      </div>
+      <span className="font-tabular font-medium text-text-muted">{pageLabel}</span>
+    </div>
+  );
+};
+
 interface ViewerViewportProps {
   doc: DocstoreDocument;
   loading: boolean;
   error: string | null;
   imageUrl: string | null;
   canvasRef: React.RefObject<HTMLCanvasElement | null>;
+  highlightRect: NormalizedBBoxRect | null;
 }
 
 const ViewerViewport: React.FC<ViewerViewportProps> = ({
@@ -414,6 +544,7 @@ const ViewerViewport: React.FC<ViewerViewportProps> = ({
   error,
   imageUrl,
   canvasRef,
+  highlightRect,
 }) => {
   if (loading) {
     return (
@@ -435,11 +566,28 @@ const ViewerViewport: React.FC<ViewerViewportProps> = ({
   if (doc.mime_type === 'application/pdf') {
     return (
       <div className="flex justify-center p-6 overflow-auto">
-        <canvas
-          ref={canvasRef}
-          data-testid="pdf-canvas"
-          className="shadow-lg border border-border-subtle bg-white"
-        />
+        <div className="relative inline-block">
+          <canvas
+            ref={canvasRef}
+            data-testid="pdf-canvas"
+            className="shadow-lg border border-border-subtle bg-white block"
+          />
+          {highlightRect && (
+            <div
+              data-testid="pdf-citation-highlight"
+              aria-label="Highlighted citation region"
+              className="absolute pointer-events-none rounded-[2px]"
+              style={{
+                left: toPercent(highlightRect.left),
+                top: toPercent(highlightRect.top),
+                width: toPercent(highlightRect.width),
+                height: toPercent(highlightRect.height),
+                backgroundColor: 'rgba(217, 119, 6, 0.18)',
+                border: '1.5px solid #d97706',
+              }}
+            />
+          )}
+        </div>
       </div>
     );
   }
@@ -464,6 +612,105 @@ const ViewerViewport: React.FC<ViewerViewportProps> = ({
   );
 };
 
+interface ViewerShellBodyProps {
+  doc: DocstoreDocument;
+  governingDoc: DocstoreDocument | null;
+  highlightCitation?: ViewerHighlightCitation | null;
+  highlightRect: NormalizedBBoxRect | null;
+  isPdf: boolean;
+  pageNumber: number;
+  numPages: number;
+  scale: number;
+  loading: boolean;
+  combinedError: string | null;
+  imageUrl: string | null;
+  canvasRef: React.RefObject<HTMLCanvasElement | null>;
+  onClose: () => void;
+  onSelectDocument?: (doc: DocstoreDocument) => void;
+  onPrevPage: () => void;
+  onNextPage: () => void;
+  onZoomOut: () => void;
+  onZoomIn: () => void;
+}
+
+const ViewerShellBody: React.FC<ViewerShellBodyProps> = ({
+  doc,
+  governingDoc,
+  highlightCitation,
+  highlightRect,
+  isPdf,
+  pageNumber,
+  numPages,
+  scale,
+  loading,
+  combinedError,
+  imageUrl,
+  canvasRef,
+  onClose,
+  onSelectDocument,
+  onPrevPage,
+  onNextPage,
+  onZoomOut,
+  onZoomIn,
+}) => {
+  return (
+    <>
+      <div className="flex items-center justify-between px-6 py-3.5 border-b border-border-subtle">
+        <div className="min-w-0">
+          <h2
+            id="sandboxed-viewer-title"
+            className="font-chancery text-base font-semibold text-text-primary truncate"
+          >
+            {doc.title}
+          </h2>
+          <p className="text-[11px] text-text-muted font-mono truncate">
+            {doc.filename} · v{doc.version} · {doc.document_family}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close viewer"
+          className="p-1.5 rounded-sm text-text-muted hover:text-text-primary transition cursor-pointer"
+        >
+          <X className="w-5 h-5" />
+        </button>
+      </div>
+
+      {highlightCitation && (
+        <CitationProvenanceBar doc={doc} highlightCitation={highlightCitation} />
+      )}
+
+      {doc.status === 'SUPERSEDED' && (
+        <SupersessionBanner governingDoc={governingDoc} onJump={onSelectDocument} />
+      )}
+
+      {isPdf && (
+        <PdfToolbar
+          pageNumber={pageNumber}
+          numPages={numPages}
+          scale={scale}
+          onPrevPage={onPrevPage}
+          onNextPage={onNextPage}
+          onZoomOut={onZoomOut}
+          onZoomIn={onZoomIn}
+        />
+      )}
+
+      <div className="flex-1 overflow-auto bg-surface-bg">
+        <ViewerViewport
+          doc={doc}
+          loading={loading}
+          error={combinedError}
+          imageUrl={imageUrl}
+          canvasRef={canvasRef}
+          highlightRect={highlightRect}
+        />
+      </div>
+    </>
+  );
+};
+
 export const SandboxedDocumentViewer: React.FC<SandboxedDocumentViewerProps> = ({
   document: doc,
   documents = [],
@@ -472,13 +719,15 @@ export const SandboxedDocumentViewer: React.FC<SandboxedDocumentViewerProps> = (
   onClose,
   onSelectDocument,
   loadContent = fetchDocumentContentBlob,
+  inline = false,
+  highlightCitation = null,
 }) => {
-  const { modalRef } = useAccessibleModal({ isOpen: Boolean(doc), onClose });
+  const { modalRef } = useAccessibleModal({ isOpen: Boolean(doc) && !inline, onClose });
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   const { pdfBuffer, imageUrl, loading, error } = useDocumentPayload(doc, contentUrl, loadContent);
   const { numPages, pageNumber, setPageNumber, scale, setScale, renderError } =
-    usePdfCanvasRenderer(pdfBuffer, canvasRef);
+    usePdfCanvasRenderer(pdfBuffer, canvasRef, highlightCitation?.page);
 
   const governingDoc = useMemo(() => {
     if (!doc) {
@@ -487,12 +736,50 @@ export const SandboxedDocumentViewer: React.FC<SandboxedDocumentViewerProps> = (
     return findGoverningDocument(doc, documents, lineage);
   }, [doc, documents, lineage]);
 
+  const highlightRect = useMemo(() => {
+    if (!highlightCitation || pageNumber !== highlightCitation.page) {
+      return null;
+    }
+    return normalizeCitationBbox(highlightCitation.bbox);
+  }, [highlightCitation, pageNumber]);
+
   if (!doc) {
     return null;
   }
 
-  const combinedError = error || renderError;
-  const isPdf = doc.mime_type === 'application/pdf';
+  const body = (
+    <ViewerShellBody
+      doc={doc}
+      governingDoc={governingDoc}
+      highlightCitation={highlightCitation}
+      highlightRect={highlightRect}
+      isPdf={doc.mime_type === 'application/pdf'}
+      pageNumber={pageNumber}
+      numPages={numPages}
+      scale={scale}
+      loading={loading}
+      combinedError={error || renderError}
+      imageUrl={imageUrl}
+      canvasRef={canvasRef}
+      onClose={onClose}
+      onSelectDocument={onSelectDocument}
+      onPrevPage={() => setPageNumber((p) => Math.max(1, p - 1))}
+      onNextPage={() => setPageNumber((p) => Math.min(numPages, p + 1))}
+      onZoomOut={() => setScale((s) => Math.max(MIN_SCALE, Number((s - SCALE_STEP).toFixed(2))))}
+      onZoomIn={() => setScale((s) => Math.min(MAX_SCALE, Number((s + SCALE_STEP).toFixed(2))))}
+    />
+  );
+
+  if (inline) {
+    return (
+      <div
+        data-testid="sandboxed-viewer-inline"
+        className="h-full w-full bg-surface-panel flex flex-col overflow-hidden"
+      >
+        {body}
+      </div>
+    );
+  }
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-xs p-4">
@@ -503,53 +790,7 @@ export const SandboxedDocumentViewer: React.FC<SandboxedDocumentViewerProps> = (
         aria-labelledby="sandboxed-viewer-title"
         className="bg-surface-panel border border-border-subtle rounded-sm shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden"
       >
-        <div className="flex items-center justify-between px-6 py-3.5 border-b border-border-subtle">
-          <div>
-            <h2
-              id="sandboxed-viewer-title"
-              className="font-chancery text-base font-semibold text-text-primary"
-            >
-              {doc.title}
-            </h2>
-            <p className="text-[11px] text-text-muted font-mono">
-              {doc.filename} · v{doc.version} · {doc.document_family}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close viewer"
-            className="p-1.5 rounded-sm text-text-muted hover:text-text-primary transition cursor-pointer"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        {doc.status === 'SUPERSEDED' && (
-          <SupersessionBanner governingDoc={governingDoc} onJump={onSelectDocument} />
-        )}
-
-        {isPdf && (
-          <PdfToolbar
-            pageNumber={pageNumber}
-            numPages={numPages}
-            scale={scale}
-            onPrevPage={() => setPageNumber((p) => Math.max(1, p - 1))}
-            onNextPage={() => setPageNumber((p) => Math.min(numPages, p + 1))}
-            onZoomOut={() => setScale((s) => Math.max(MIN_SCALE, Number((s - SCALE_STEP).toFixed(2))))}
-            onZoomIn={() => setScale((s) => Math.min(MAX_SCALE, Number((s + SCALE_STEP).toFixed(2))))}
-          />
-        )}
-
-        <div className="flex-1 overflow-auto bg-surface-bg">
-          <ViewerViewport
-            doc={doc}
-            loading={loading}
-            error={combinedError}
-            imageUrl={imageUrl}
-            canvasRef={canvasRef}
-          />
-        </div>
+        {body}
       </div>
     </div>
   );

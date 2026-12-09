@@ -25,6 +25,7 @@ export interface ChartAssignmentItem {
 
 export interface ChartSummaryItem {
   id: string;
+  trust_id?: string | null;
   chartTitle: string;
   clientReference?: string;
   effectiveDate: string;
