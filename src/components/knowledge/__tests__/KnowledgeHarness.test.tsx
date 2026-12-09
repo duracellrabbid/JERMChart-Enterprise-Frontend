@@ -237,7 +237,7 @@ describe('KnowledgeHarness Core (TDD)', () => {
     // Empty submit triggers validation alert & dismisses cleanly
     fireEvent.click(screen.getByRole('button', { name: /^Search$/i }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Please enter a search query.');
-    fireEvent.click(screen.getByRole('button', { name: /Dismiss search error/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Dismiss knowledge error/i }));
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 
     // Locked trust without matching trust in trusts list uses lockedTrustName or fallback

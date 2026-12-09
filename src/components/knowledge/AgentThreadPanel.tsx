@@ -57,6 +57,20 @@ function isShortDigitToken(token: string): boolean {
   return true;
 }
 
+function parseCitationIndex(
+  text: string,
+  openIdx: number,
+  closeIdx: number,
+  citationCount: number
+): number | null {
+  const inner = text.slice(openIdx + 1, closeIdx);
+  if (!isShortDigitToken(inner)) {
+    return null;
+  }
+  const citationNum = Number(inner);
+  return citationNum >= 1 && citationNum <= citationCount ? citationNum : null;
+}
+
 function splitAnswerSegments(text: string, citationCount: number): AnswerSegment[] {
   if (citationCount === 0 || text.length === 0) {
     return [{ kind: 'text', value: text }];
@@ -78,18 +92,18 @@ function splitAnswerSegments(text: string, citationCount: number): AnswerSegment
       break;
     }
 
-    const inner = text.slice(openIdx + 1, closeIdx);
-    const citationNum = isShortDigitToken(inner) ? Number(inner) : 0;
-    if (citationNum >= 1 && citationNum <= citationCount) {
-      if (openIdx > cursor) {
-        segments.push({ kind: 'text', value: text.slice(cursor, openIdx) });
-      }
-      segments.push({ kind: 'citation', index: citationNum - 1, label: `[${citationNum}]` });
-      cursor = closeIdx + 1;
-    } else {
+    const citationNum = parseCitationIndex(text, openIdx, closeIdx, citationCount);
+    if (citationNum === null) {
       segments.push({ kind: 'text', value: text.slice(cursor, openIdx + 1) });
       cursor = openIdx + 1;
+      continue;
     }
+
+    if (openIdx > cursor) {
+      segments.push({ kind: 'text', value: text.slice(cursor, openIdx) });
+    }
+    segments.push({ kind: 'citation', index: citationNum - 1, label: `[${citationNum}]` });
+    cursor = closeIdx + 1;
   }
 
   return segments;
