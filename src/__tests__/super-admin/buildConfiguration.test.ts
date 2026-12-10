@@ -40,11 +40,12 @@ describe('Dual MPA Entrypoint & Anti-Crawling Configuration', () => {
     expect(content).toContain('vendor-diagram');
   });
 
-  it('configures nginx with prefix location /super-admin to support subpaths', () => {
+  it('configures nginx with prefix location /super-admin to support subpaths and 55m upload limit', () => {
     const nginxPath = path.resolve(rootDir, 'nginx.conf');
     const content = fs.readFileSync(nginxPath, 'utf-8');
     expect(content.includes('location /super-admin {')).toBe(true);
     expect(content.includes('location = /super-admin {')).toBe(false);
+    expect(content.includes('client_max_body_size 55m;')).toBe(true);
   });
 
   it('configures vite dev server with super-admin rewrite middleware', () => {

@@ -9,6 +9,7 @@ import { useIngestionStore } from '../../../store/useIngestionStore';
 import { useDocStore } from '../../../store/useDocStore';
 import { useEnterpriseStore } from '../../../store/useEnterpriseStore';
 import { useFeatureFlagsStore } from '../../../store/useFeatureFlagsStore';
+import { DOCUMENT_FAMILY_OPTIONS } from '../../../utils/documentFamilies';
 import * as ingestionApi from '../../../services/ingestionApi';
 import * as docstoreApi from '../../../services/docstoreApi';
 import * as enterpriseApi from '../../../services/enterpriseApi';
@@ -898,6 +899,12 @@ describe('DocumentIngestionView & Components (TDD)', () => {
       await waitFor(() => {
         expect(ingestionApi.listTrustIngestionJobs).toHaveBeenCalledWith('trust_rw_2');
       });
+
+      const familySelect = screen.getByLabelText(/document family/i);
+      const optionValues = within(familySelect)
+        .getAllByRole('option')
+        .map((opt) => (opt as HTMLOptionElement).value);
+      expect(optionValues).toEqual(DOCUMENT_FAMILY_OPTIONS.map((opt) => opt.value));
     });
   });
 });

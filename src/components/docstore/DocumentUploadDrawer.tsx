@@ -7,14 +7,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Upload, X } from 'lucide-react';
 import type { DocstoreDocument } from '../../types/docstore';
 import { useAccessibleModal } from '../common/useAccessibleModal';
-
-const DOCUMENT_FAMILY_OPTIONS = [
-  { value: 'trust_deed', label: 'Trust Deed' },
-  { value: 'deed_of_variation', label: 'Deed of Variation' },
-  { value: 'minutes', label: 'Minutes & Resolutions' },
-  { value: 'correspondence', label: 'Correspondence' },
-  { value: 'general', label: 'General' },
-] as const;
+import { DOCUMENT_FAMILY_OPTIONS } from '../../utils/documentFamilies';
 
 export interface DocumentUploadDrawerProps {
   isOpen: boolean;

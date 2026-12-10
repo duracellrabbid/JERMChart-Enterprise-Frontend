@@ -421,4 +421,72 @@ describe('useKnowledgeStore (TDD)', () => {
     expect(blocked).toBeNull();
     expect(selectActiveSession(useKnowledgeStore.getState()).error).toMatch(/locked/i);
   });
+
+  it('ignores out-of-order search responses and errors within the same scope', async () => {
+    let resolveSlow: (val: ScopedSearchResponse) => void = () => {};
+    let rejectSlow: (err: unknown) => void = () => {};
+
+    const slowOldHit: RetrievalHit = { ...orgRefHit, chunk_id: 'chk_old_slow', relevance_score: 0.5 };
+    const fastNewHit: RetrievalHit = { ...orgRefHit, chunk_id: 'chk_new_fast', relevance_score: 0.99 };
+
+    useKnowledgeStore.getState().setScope('ORG_REFERENCE');
+
+    // 1. Slow first search resolves AFTER fast second search
+    vi.mocked(knowledgeApi.searchOrgReferenceCorpus)
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveSlow = resolve;
+          })
+      )
+      .mockResolvedValueOnce({
+        corpus_type: 'ORG_REFERENCE',
+        trust_id: null,
+        egress_mode: 'zero_egress_local',
+        hits: [fastNewHit],
+      });
+
+    const p1 = useKnowledgeStore.getState().search('old query', { kind: 'ORG_REFERENCE' });
+    const p2 = useKnowledgeStore.getState().search('new query', { kind: 'ORG_REFERENCE' });
+    await p2;
+
+    expect(selectActiveSession(useKnowledgeStore.getState()).hits).toEqual([fastNewHit]);
+
+    const staleReturn = await (async () => {
+      resolveSlow({
+        corpus_type: 'ORG_REFERENCE',
+        trust_id: null,
+        egress_mode: 'zero_egress_local',
+        hits: [slowOldHit],
+      });
+      return p1;
+    })();
+    expect(staleReturn).toEqual([]);
+    expect(selectActiveSession(useKnowledgeStore.getState()).hits).toEqual([fastNewHit]);
+
+    // 2. Slow first search rejects AFTER fast second search succeeds
+    vi.mocked(knowledgeApi.searchOrgReferenceCorpus)
+      .mockImplementationOnce(
+        () =>
+          new Promise((_, reject) => {
+            rejectSlow = reject;
+          })
+      )
+      .mockResolvedValueOnce({
+        corpus_type: 'ORG_REFERENCE',
+        trust_id: null,
+        egress_mode: 'zero_egress_local',
+        hits: [fastNewHit],
+      });
+
+    const p3 = useKnowledgeStore.getState().search('failing old query', { kind: 'ORG_REFERENCE' });
+    const p4 = useKnowledgeStore.getState().search('winning new query', { kind: 'ORG_REFERENCE' });
+    await p4;
+
+    rejectSlow(new Error('Stale search failure'));
+    const failedStaleReturn = await p3;
+    expect(failedStaleReturn).toEqual([]);
+    expect(selectActiveSession(useKnowledgeStore.getState()).error).toBeNull();
+    expect(selectActiveSession(useKnowledgeStore.getState()).hits).toEqual([fastNewHit]);
+  });
 });

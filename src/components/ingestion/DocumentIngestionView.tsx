@@ -26,6 +26,7 @@ import type { DocstoreDocument, TrustSummary } from '../../types/docstore';
 import type { IngestionJobItem, IngestionJobStatus, IngestionTarget } from '../../types/ingestion';
 import { EmbeddingProfilePanel } from './EmbeddingProfilePanel';
 import { VisionApprovalModal } from './VisionApprovalModal';
+import { DOCUMENT_FAMILY_OPTIONS } from '../../utils/documentFamilies';
 
 export const MAX_INGESTION_FILE_BYTES = 50 * 1024 * 1024;
 const POLLING_INTERVAL_MS = 4000;
@@ -40,15 +41,6 @@ const ALLOWED_INGESTION_EXTENSIONS = new Set([
   '.tif',
   '.tiff',
 ]);
-
-const DOCUMENT_FAMILY_OPTIONS = [
-  { value: 'trust_deed', label: 'Trust Deed' },
-  { value: 'deed_of_amendment', label: 'Deed of Amendment' },
-  { value: 'letter_of_wishes', label: 'Letter of Wishes' },
-  { value: 'resolution_kyc', label: 'Resolution / KYC' },
-  { value: 'tax_legal_guidance', label: 'Tax / Legal Guidance' },
-  { value: 'general', label: 'General' },
-] as const;
 
 const STATUS_BADGE_STYLES: Record<IngestionJobStatus, string> = {
   QUEUED:

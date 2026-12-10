@@ -446,9 +446,28 @@ describe('Knowledge Shells & App Wiring (TDD)', () => {
 
     const unlinkedTrustTarget = hitToCitationTarget(trustHit);
     expect(unlinkedTrustTarget.trustId).toBeNull();
-    const fallbackUnlinked = await resolveCitationForViewer(unlinkedTrustTarget, [], []);
+    const fallbackUnlinked = await resolveCitationForViewer(unlinkedTrustTarget, [trustDoc], [refDoc]);
     expect(fallbackUnlinked.document.trust_id).toBeNull();
-    expect(fallbackUnlinked.contentUrl).toBe('/api/v1/reference-docs/doc_trust_1/content');
+    expect(fallbackUnlinked.documentsPool).toEqual([]);
+    expect(fallbackUnlinked.contentUrl).toBeNull();
+
+    // Fail closed on listTrustDocuments error: never return cached docs from a different Trust
+    vi.mocked(docstoreApi.listTrustDocuments).mockRejectedValueOnce(new Error('trust fetch failed'));
+    const crossTrustCachedDoc: DocstoreDocument = { ...trustDoc, id: 'doc_other', trust_id: 'trust_other' };
+    const failedTrustView = await resolveCitationForViewer(
+      {
+        docId: 'doc_trust_1',
+        docTitle: 'Sterling Trust Deed',
+        corpusType: 'CLIENT_TRUST',
+        trustId: 'trust_alpha',
+        page: 1,
+        isSuperseded: false,
+      },
+      [crossTrustCachedDoc],
+      []
+    );
+    expect(failedTrustView.documentsPool).toEqual([]);
+    expect(failedTrustView.contentUrl).toBe('/api/v1/trusts/trust_alpha/documents/doc_trust_1/content');
   });
 
   it('ChartKnowledgePane hard-locks trustId, opens slide-over SandboxedDocumentViewer drawer, handles missing trustId, and supports expand', async () => {

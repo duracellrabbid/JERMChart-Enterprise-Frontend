@@ -315,7 +315,6 @@ export async function getSystemEnvironment(): Promise<SystemEnvironmentResponse>
 export async function getLlmConfig(): Promise<EnterpriseLlmConfig> {
   return apiFetch<EnterpriseLlmConfig>('/api/v1/llm-config');
 }
-export const fetchOrganizationLlmConfig = getLlmConfig;
 
 export async function updateLlmConfig(
   payload: EnterpriseLlmConfigUpdatePayload
@@ -325,7 +324,6 @@ export async function updateLlmConfig(
     body: JSON.stringify(payload),
   });
 }
-export const updateOrganizationLlmConfig = updateLlmConfig;
 
 export async function fetchEnterpriseOllamaModels(
   url?: string
@@ -339,7 +337,6 @@ export async function fetchEnterpriseOllamaModels(
   );
   return res.models || [];
 }
-export const fetchOllamaModels = fetchEnterpriseOllamaModels;
 
 export async function testEnterpriseLlmConnection(
   payload: EnterpriseLlmTestPayload
@@ -349,13 +346,11 @@ export async function testEnterpriseLlmConnection(
     body: JSON.stringify(payload),
   });
 }
-export const testLlmConnection = testEnterpriseLlmConnection;
 
 export async function getLlmConfigStatus(): Promise<EnterpriseLlmStatus> {
   return apiFetch<EnterpriseLlmStatus>('/api/v1/llm-config/status');
 }
 export const getLlmStatus = getLlmConfigStatus;
-export const fetchEnterpriseOcrStatus = getLlmConfigStatus;
 
 export async function analyzeOcrImage(
   payload: EnterpriseOcrAnalyzePayload,
@@ -367,5 +362,4 @@ export async function analyzeOcrImage(
     signal,
   });
 }
-export const analyzeEnterpriseOcr = analyzeOcrImage;
 

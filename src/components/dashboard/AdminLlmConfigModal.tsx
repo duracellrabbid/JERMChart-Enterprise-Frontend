@@ -42,12 +42,6 @@ export const GEMINI_MODEL_OPTIONS = [
   { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash (General Purpose)' },
 ];
 
-export const FALLBACK_OLLAMA_MODELS: EnterpriseOllamaModelItem[] = [
-  { name: 'llama3.2-vision:latest', is_vision_capable: true, size: 7900000000 },
-  { name: 'minicpm-v:latest', is_vision_capable: true, size: 5500000000 },
-  { name: 'qwen2.5-vl:latest', is_vision_capable: true, size: 8100000000 },
-];
-
 // --- Subcomponents keeping cognitive complexity < 15 ---
 
 interface ProviderSelectorProps {

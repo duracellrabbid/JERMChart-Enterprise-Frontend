@@ -205,4 +205,62 @@ describe('useIngestionStore (TDD)', () => {
     expect(useIngestionStore.getState().embeddingStatus).toBeNull();
     expect(useIngestionStore.getState().error).toBeNull();
   });
+
+  it('ignores out-of-order fetchJobs resolutions and rejections when target changes or newer fetch completes', async () => {
+    let resolveSlow: (val: IngestionJobItem[]) => void = () => {};
+    let rejectSlow: (err: unknown) => void = () => {};
+
+    const slowTrust1Job = makeJob({ id: 'job_slow_t1', trust_id: 'trust_1' });
+    const fastTrust2Job = makeJob({ id: 'job_fast_t2', trust_id: 'trust_2' });
+
+    // 1. Overlap via setSelectedTarget: trust_1 slow resolves after trust_2 fast
+    vi.mocked(ingestionApi.listTrustIngestionJobs)
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveSlow = resolve;
+          })
+      )
+      .mockResolvedValueOnce([fastTrust2Job]);
+
+    useIngestionStore.getState().setSelectedTarget({ kind: 'TRUST', trustId: 'trust_1' });
+    const p1 = useIngestionStore.getState().fetchJobs();
+
+    useIngestionStore.getState().setSelectedTarget({ kind: 'TRUST', trustId: 'trust_2' });
+    const p2 = useIngestionStore.getState().fetchJobs();
+    await p2;
+
+    expect(useIngestionStore.getState().jobs).toEqual([fastTrust2Job]);
+
+    resolveSlow([slowTrust1Job]);
+    await p1;
+    expect(useIngestionStore.getState().jobs).toEqual([fastTrust2Job]);
+
+    // 2. Direct setState target switch while fetchJobs is in-flight (covers target mismatch branch)
+    vi.mocked(ingestionApi.listTrustIngestionJobs).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveSlow = resolve;
+        })
+    );
+    const p3 = useIngestionStore.getState().fetchJobs();
+    useIngestionStore.setState({ selectedTarget: { kind: 'ORG_REFERENCE' } });
+    resolveSlow([slowTrust1Job]);
+    await p3;
+    expect(useIngestionStore.getState().jobs).toEqual([fastTrust2Job]);
+
+    // 3. Slow rejection after reset/target switch does not write stale error
+    vi.mocked(ingestionApi.listReferenceIngestionJobs).mockImplementationOnce(
+      () =>
+        new Promise((_, reject) => {
+          rejectSlow = reject;
+        })
+    );
+    const p4 = useIngestionStore.getState().fetchJobs();
+    useIngestionStore.getState().reset();
+    rejectSlow(new Error('Stale fetchJobs error'));
+    await p4;
+    expect(useIngestionStore.getState().error).toBeNull();
+    expect(useIngestionStore.getState().jobs).toEqual([]);
+  });
 });

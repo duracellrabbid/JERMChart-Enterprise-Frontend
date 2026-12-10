@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { useEnterpriseStore } from '../../store/useEnterpriseStore';
 import { useDocStore } from '../../store/useDocStore';
 import { useIngestionStore } from '../../store/useIngestionStore';
+import { useStructureStore } from '@client/store/useStructureStore';
 import * as enterpriseApi from '../../services/enterpriseApi';
 import type { EnterpriseUser, ChartSummaryItem } from '../../types/enterprise';
 
@@ -178,7 +179,7 @@ describe('useEnterpriseStore', () => {
       expect(useEnterpriseStore.getState().error).toBe('Invalid code');
     });
 
-    it('logout clears state and resets to unauthenticated, wiping docstore and ingestion stores', async () => {
+    it('logout clears state and resets to unauthenticated, wiping docstore, ingestion, and structure stores (even when read-only)', async () => {
       vi.mocked(enterpriseApi.logout).mockResolvedValueOnce();
       useEnterpriseStore.setState({
         sessionState: 'aal2_authenticated',
@@ -189,6 +190,25 @@ describe('useEnterpriseStore', () => {
       useIngestionStore.setState({
         selectedTarget: { kind: 'TRUST', trustId: 'trust_1' },
         error: 'stale ingest err',
+      });
+      useStructureStore.setState({
+        isReadOnly: false,
+        metadata: {
+          chartTitle: 'Confidential Client Structure',
+          effectiveDate: '2026-10-20',
+          confidentialityNotice: 'CONFIDENTIAL',
+        },
+        entities: [
+          {
+            id: 'ent_1',
+            name: 'Confidential Trust Co',
+            type: 'trust',
+            jurisdiction: 'Jersey',
+          } as any,
+        ],
+        undoHistory: [{ metadata: { chartTitle: 'Old' } as any, entities: [], relationships: [] }],
+        redoHistory: [{ metadata: { chartTitle: 'Redo' } as any, entities: [], relationships: [] }],
+        isReadOnly: true,
       });
 
       await useEnterpriseStore.getState().logout();
@@ -202,6 +222,14 @@ describe('useEnterpriseStore', () => {
       expect(useDocStore.getState().error).toBeNull();
       expect(useIngestionStore.getState().selectedTarget).toBeNull();
       expect(useIngestionStore.getState().error).toBeNull();
+
+      const structState = useStructureStore.getState();
+      expect(structState.entities).toEqual([]);
+      expect(structState.relationships).toEqual([]);
+      expect(structState.metadata.chartTitle).toBe('New Trust Structure');
+      expect(structState.undoHistory).toEqual([]);
+      expect(structState.redoHistory).toEqual([]);
+      expect(structState.isReadOnly).toBe(false);
     });
   });
 

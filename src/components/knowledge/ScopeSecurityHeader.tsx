@@ -9,16 +9,7 @@ import React from 'react';
 import { Lock, ShieldAlert, ShieldCheck } from 'lucide-react';
 import type { TrustSummary } from '../../types/docstore';
 import type { KnowledgeScope } from '../../types/knowledge';
-
-const DOCUMENT_FAMILY_OPTIONS = [
-  { value: '', label: 'All Document Families' },
-  { value: 'trust_deed', label: 'Trust Deed' },
-  { value: 'deed_of_amendment', label: 'Deed of Amendment' },
-  { value: 'letter_of_wishes', label: 'Letter of Wishes' },
-  { value: 'resolution_kyc', label: 'Resolution / KYC' },
-  { value: 'tax_legal_guidance', label: 'Tax / Legal Guidance' },
-  { value: 'general', label: 'General' },
-] as const;
+import { DOCUMENT_FAMILY_OPTIONS } from '../../utils/documentFamilies';
 
 export interface ScopeSecurityHeaderProps {
   trusts: TrustSummary[];
@@ -106,8 +97,9 @@ export const ScopeSecurityHeader: React.FC<ScopeSecurityHeaderProps> = ({
             onChange={(e) => onChangeDocumentFamily(e.target.value || null)}
             className="text-xs px-2 py-1 bg-surface-bg border border-border-strong rounded-sm text-text-primary focus:outline-none focus:ring-1 focus:ring-accent-primary focus:border-accent-primary"
           >
+            <option value="">All Document Families</option>
             {DOCUMENT_FAMILY_OPTIONS.map((opt) => (
-              <option key={opt.value || 'all'} value={opt.value}>
+              <option key={opt.value} value={opt.value}>
                 {opt.label}
               </option>
             ))}

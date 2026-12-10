@@ -260,4 +260,69 @@ describe('docstoreApi & useDocStore', () => {
     await expect(useDocStore.getState().uploadReferenceDocument(new FormData())).rejects.toBe('non-error');
     await expect(useDocStore.getState().deleteReferenceDocument('r1')).rejects.toBe('non-error');
   });
+
+  it('guards against out-of-order selectTrust responses and late rejections', async () => {
+    let resolveSlow: (val: any) => void = () => {};
+    let rejectSlowErr: (err: any) => void = () => {};
+
+    const docTrust2: DocstoreDocument = { ...sampleDoc, id: 'doc_2', trust_id: 'trust_2', title: 'Beta Deed' };
+    const fetchMock = vi.fn();
+    global.fetch = fetchMock as any;
+
+    // 1. Slow selectTrust('trust_1') resolves AFTER fast selectTrust('trust_2')
+    fetchMock
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveSlow = resolve;
+          })
+      )
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => [docTrust2],
+      });
+
+    const p1 = useDocStore.getState().selectTrust('trust_1');
+    const p2 = useDocStore.getState().selectTrust('trust_2');
+    await p2;
+
+    expect(useDocStore.getState().selectedTrustId).toBe('trust_2');
+    expect(useDocStore.getState().trustDocuments).toEqual([docTrust2]);
+
+    resolveSlow({
+      ok: true,
+      status: 200,
+      json: async () => [sampleDoc],
+    });
+    await p1;
+
+    expect(useDocStore.getState().selectedTrustId).toBe('trust_2');
+    expect(useDocStore.getState().trustDocuments).toEqual([docTrust2]);
+
+    // 2. Slow selectTrust('trust_1') rejects AFTER selectTrust('trust_2') succeeds
+    fetchMock
+      .mockImplementationOnce(
+        () =>
+          new Promise((_, reject) => {
+            rejectSlowErr = reject;
+          })
+      )
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => [docTrust2],
+      });
+
+    const p3 = useDocStore.getState().selectTrust('trust_1');
+    const p4 = useDocStore.getState().selectTrust('trust_2');
+    await p4;
+
+    rejectSlowErr(new Error('Stale trust_1 error'));
+    await p3;
+
+    expect(useDocStore.getState().selectedTrustId).toBe('trust_2');
+    expect(useDocStore.getState().trustDocuments).toEqual([docTrust2]);
+    expect(useDocStore.getState().error).toBeNull();
+  });
 });

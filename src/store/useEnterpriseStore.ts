@@ -21,6 +21,7 @@ import { useDocStore } from './useDocStore';
 import { useFeatureFlagsStore } from './useFeatureFlagsStore';
 import { useIngestionStore } from './useIngestionStore';
 import { useKnowledgeStore } from './useKnowledgeStore';
+import { useStructureStore } from '@client/store/useStructureStore';
 
 export interface EnterpriseState {
   // State
@@ -115,6 +116,17 @@ function buildOptimisticChartSummary(
   };
 }
 
+function clearStructureStore(): void {
+  useStructureStore.setState({ isReadOnly: false, allowJsonBackup: true });
+  useStructureStore.getState().clearCanvas();
+  useStructureStore.setState({
+    undoHistory: [],
+    redoHistory: [],
+    undoSnapshot: null,
+    ocrReviewState: null,
+  });
+}
+
 export const useEnterpriseStore = create<EnterpriseState>((set, get) => ({
   ...initialState,
 
@@ -135,6 +147,7 @@ export const useEnterpriseStore = create<EnterpriseState>((set, get) => ({
     useDocStore.getState().reset();
     useIngestionStore.getState().reset();
     useKnowledgeStore.getState().reset();
+    clearStructureStore();
   },
 
   checkSession: async () => {
@@ -247,11 +260,7 @@ export const useEnterpriseStore = create<EnterpriseState>((set, get) => ({
     try {
       await enterpriseApi.logout();
     } finally {
-      set({ ...initialState });
-      useFeatureFlagsStore.getState().resetFeatureFlags();
-      useDocStore.getState().reset();
-      useIngestionStore.getState().reset();
-      useKnowledgeStore.getState().reset();
+      get().reset();
     }
   },
 

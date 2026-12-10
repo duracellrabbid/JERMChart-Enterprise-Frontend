@@ -118,6 +118,8 @@ function extractErrorMessage(err: unknown, fallback = 'Knowledge search failed')
 }
 
 let turnSequence = 0;
+let searchSeqCounter = 0;
+const latestSearchSeqByScope = new Map<string, number>();
 
 function createTurnId(): string {
   turnSequence += 1;
@@ -309,6 +311,10 @@ export const useKnowledgeStore = create<KnowledgeStoreState>((set, get) => ({
       document_family: current.documentFamily,
     };
 
+    searchSeqCounter += 1;
+    const requestId = searchSeqCounter;
+    latestSearchSeqByScope.set(scopeKey, requestId);
+
     set((state) => ({
       activeScopeKey: scopeKey,
       sessions: patchScopeSession(state.sessions, scopeKey, {
@@ -321,6 +327,9 @@ export const useKnowledgeStore = create<KnowledgeStoreState>((set, get) => ({
 
     try {
       const { hits, egressMode } = await executeScopedSearch(scope, requestPayload);
+      if (latestSearchSeqByScope.get(scopeKey) !== requestId) {
+        return [];
+      }
       set((state) => ({
         sessions: patchScopeSession(state.sessions, scopeKey, {
           hits,
@@ -331,6 +340,9 @@ export const useKnowledgeStore = create<KnowledgeStoreState>((set, get) => ({
       }));
       return hits;
     } catch (err) {
+      if (latestSearchSeqByScope.get(scopeKey) !== requestId) {
+        return [];
+      }
       set((state) => ({
         sessions: patchScopeSession(state.sessions, scopeKey, {
           isSearching: false,
@@ -407,5 +419,8 @@ export const useKnowledgeStore = create<KnowledgeStoreState>((set, get) => ({
     }
   },
 
-  reset: () => set({ ...initialState, sessions: {} }),
+  reset: () => {
+    latestSearchSeqByScope.clear();
+    set({ ...initialState, sessions: {} });
+  },
 }));

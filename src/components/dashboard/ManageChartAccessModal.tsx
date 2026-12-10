@@ -86,8 +86,10 @@ export const ManageChartAccessModal: React.FC<ManageChartAccessModalProps> = ({
     Record<string, { isAssigned: boolean; permission: ChartPermission }>
   >({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   useEffect(() => {
+    setSaveError(null);
     if (!chart || !isOpen) {
       return;
     }
@@ -129,7 +131,11 @@ export const ManageChartAccessModal: React.FC<ManageChartAccessModalProps> = ({
   };
 
   const handleSave = async () => {
+    if (users.length === 0) {
+      return;
+    }
     setIsSubmitting(true);
+    setSaveError(null);
     try {
       const payload: ChartAssignmentItem[] = [];
       for (const u of users) {
@@ -144,6 +150,12 @@ export const ManageChartAccessModal: React.FC<ManageChartAccessModalProps> = ({
       }
       await updateAssignments(chart.id, payload);
       onClose();
+    } catch (err) {
+      setSaveError(
+        err instanceof Error && err.message
+          ? err.message
+          : 'Failed to update chart access permissions.'
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -177,6 +189,15 @@ export const ManageChartAccessModal: React.FC<ManageChartAccessModalProps> = ({
 
         {/* Modal Content */}
         <div className="p-6 overflow-y-auto flex-1">
+          {saveError && (
+            <div
+              role="alert"
+              className="mb-4 text-xs text-rose-800 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-800/60 p-2.5 rounded-sm"
+            >
+              {saveError}
+            </div>
+          )}
+
           <div className="mb-4">
             <span className="text-xs uppercase tracking-wider text-text-muted font-medium">Chart</span>
             <p className="font-chancery text-sm font-semibold text-amber-700 dark:text-amber-300">{chart.chartTitle}</p>
@@ -192,19 +213,27 @@ export const ManageChartAccessModal: React.FC<ManageChartAccessModalProps> = ({
                 </tr>
               </thead>
               <tbody>
-                {users.map((u) => {
-                  const state = assignmentMap[u.id] || { isAssigned: false, permission: 'READ_WRITE' };
-                  return (
-                    <UserAssignmentRow
-                      key={u.id}
-                      user={u}
-                      isAssigned={state.isAssigned}
-                      permission={state.permission}
-                      onToggleAssigned={handleToggleAssigned}
-                      onPermissionChange={handlePermissionChange}
-                    />
-                  );
-                })}
+                {users.length === 0 ? (
+                  <tr>
+                    <td colSpan={3} className="px-4 py-6 text-center text-xs text-text-muted">
+                      No organization users loaded. Reload before saving permissions.
+                    </td>
+                  </tr>
+                ) : (
+                  users.map((u) => {
+                    const state = assignmentMap[u.id] || { isAssigned: false, permission: 'READ_WRITE' };
+                    return (
+                      <UserAssignmentRow
+                        key={u.id}
+                        user={u}
+                        isAssigned={state.isAssigned}
+                        permission={state.permission}
+                        onToggleAssigned={handleToggleAssigned}
+                        onPermissionChange={handlePermissionChange}
+                      />
+                    );
+                  })
+                )}
               </tbody>
             </table>
           </div>
@@ -221,9 +250,9 @@ export const ManageChartAccessModal: React.FC<ManageChartAccessModalProps> = ({
           </button>
           <button
             type="button"
-            disabled={isSubmitting}
+            disabled={isSubmitting || users.length === 0}
             onClick={handleSave}
-            className="px-4 py-2 text-xs font-semibold text-accent-primary-fg bg-accent-primary hover:bg-accent-primary-hover disabled:opacity-50 rounded-sm shadow-sm transition cursor-pointer border border-accent-primary"
+            className="px-4 py-2 text-xs font-semibold text-accent-primary-fg bg-accent-primary hover:bg-accent-primary-hover disabled:opacity-50 disabled:cursor-not-allowed rounded-sm shadow-sm transition cursor-pointer border border-accent-primary"
           >
             {isSubmitting ? 'Saving...' : 'Save Access Permissions'}
           </button>

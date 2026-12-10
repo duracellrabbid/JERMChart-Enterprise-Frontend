@@ -10,7 +10,7 @@ import type { CitationTarget, RetrievalHit, ViewerHighlightCitation } from '../.
 export interface ResolvedCitationView {
   document: DocstoreDocument;
   documentsPool: DocstoreDocument[];
-  contentUrl: string;
+  contentUrl: string | null;
   highlight: ViewerHighlightCitation;
 }
 
@@ -53,14 +53,18 @@ async function fetchCorpusDocumentPool(
   cachedTrustDocs: DocstoreDocument[],
   cachedRefDocs: DocstoreDocument[]
 ): Promise<DocstoreDocument[]> {
-  if (corpusType === 'CLIENT_TRUST' && trustId) {
-    if (cachedTrustDocs.some((d) => d.trust_id === trustId)) {
-      return cachedTrustDocs;
+  if (corpusType === 'CLIENT_TRUST') {
+    if (!trustId) {
+      return [];
+    }
+    const matchingCached = cachedTrustDocs.filter((d) => d.trust_id === trustId);
+    if (matchingCached.length > 0) {
+      return matchingCached;
     }
     try {
       return await docstoreApi.listTrustDocuments(trustId);
     } catch {
-      return cachedTrustDocs;
+      return [];
     }
   }
 
@@ -94,8 +98,7 @@ export async function resolveCitationForViewer(
   );
   const matched = pool.find((d) => d.id === citation.docId);
   const doc = matched ?? buildFallbackDocument(citation);
-  const contentUrl =
-    buildContentUrlForDocument(doc) ?? docstoreApi.getReferenceDocumentContentUrl(doc.id);
+  const contentUrl = buildContentUrlForDocument(doc);
 
   return {
     document: doc,

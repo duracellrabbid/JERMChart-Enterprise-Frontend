@@ -131,6 +131,19 @@ const UnsavedChangesModal: React.FC<UnsavedChangesModalProps> = ({
   );
 };
 
+function wipeStructureWorkspace(preserveReadOnly: boolean): void {
+  const prevReadOnly = useStructureStore.getState().isReadOnly;
+  useStructureStore.setState({ isReadOnly: false });
+  useStructureStore.getState().clearCanvas();
+  useStructureStore.setState({
+    undoHistory: [],
+    redoHistory: [],
+    undoSnapshot: null,
+    ocrReviewState: null,
+    isReadOnly: preserveReadOnly ? prevReadOnly : false,
+  });
+}
+
 export const EnterpriseChartWorkspace: React.FC = () => {
   const currentUser = useEnterpriseStore((state) => state.currentUser);
   const activeChartId = useEnterpriseStore((state) => state.activeChartId);
@@ -187,8 +200,18 @@ export const EnterpriseChartWorkspace: React.FC = () => {
 
   const applyChartToCanvas = useCallback(
     (chartPayload: any) => {
+      const wasReadOnly = useStructureStore.getState().isReadOnly;
+      if (wasReadOnly) {
+        useStructureStore.setState({ isReadOnly: false });
+      }
       loadStructure(chartPayload);
-      useStructureStore.setState({ undoHistory: [], redoHistory: [] });
+      useStructureStore.setState({
+        undoHistory: [],
+        redoHistory: [],
+        undoSnapshot: null,
+        ocrReviewState: null,
+        isReadOnly: wasReadOnly,
+      });
       const snap = JSON.stringify({
         metadata: chartPayload.metadata,
         entities: chartPayload.entities,
@@ -202,6 +225,7 @@ export const EnterpriseChartWorkspace: React.FC = () => {
   // Load structure on initial mount if active chart is present
   const loadChartData = useCallback(
     async (chartId: string) => {
+      wipeStructureWorkspace(true);
       setIsWorkspaceLoading(true);
       try {
         const data = await enterpriseApi.getChart(chartId);
@@ -253,12 +277,14 @@ export const EnterpriseChartWorkspace: React.FC = () => {
     if (hasUnsavedChanges) {
       setShowDiscardModal(true);
     } else {
+      wipeStructureWorkspace(false);
       setActiveChart(null, null, null);
     }
   };
 
   const handleConfirmDiscard = () => {
     setShowDiscardModal(false);
+    wipeStructureWorkspace(false);
     setActiveChart(null, null, null);
   };
 

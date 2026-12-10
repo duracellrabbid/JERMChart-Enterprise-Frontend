@@ -31,6 +31,17 @@ function replaceJobInList(jobs: IngestionJobItem[], updated: IngestionJobItem): 
   return jobs.map((job) => (job.id === updated.id ? updated : job));
 }
 
+let fetchJobsRequestSeq = 0;
+
+function isSameTarget(a: IngestionTarget | null, b: IngestionTarget): boolean {
+  if (!a || a.kind !== b.kind) {
+    return false;
+  }
+  return a.kind === 'ORG_REFERENCE'
+    ? true
+    : a.trustId === (b as Extract<IngestionTarget, { kind: 'TRUST' }>).trustId;
+}
+
 export interface IngestionStoreState {
   selectedTarget: IngestionTarget | null;
   jobs: IngestionJobItem[];
@@ -64,13 +75,16 @@ export const useIngestionStore = create<IngestionStoreState>((set, get) => ({
   ...initialState,
 
   setSelectedTarget: (target) => {
+    fetchJobsRequestSeq += 1;
     set({ selectedTarget: target, jobs: [], error: null });
   },
 
   fetchJobs: async (targetOverride) => {
+    fetchJobsRequestSeq += 1;
+    const reqId = fetchJobsRequestSeq;
     const target = targetOverride !== undefined ? targetOverride : get().selectedTarget;
     if (!target) {
-      set({ jobs: [] });
+      set({ jobs: [], isLoadingJobs: false });
       return;
     }
 
@@ -80,8 +94,14 @@ export const useIngestionStore = create<IngestionStoreState>((set, get) => ({
         target.kind === 'TRUST'
           ? await ingestionApi.listTrustIngestionJobs(target.trustId)
           : await ingestionApi.listReferenceIngestionJobs();
+      if (reqId !== fetchJobsRequestSeq || !isSameTarget(get().selectedTarget, target)) {
+        return;
+      }
       set({ jobs, isLoadingJobs: false });
     } catch (err) {
+      if (reqId !== fetchJobsRequestSeq || !isSameTarget(get().selectedTarget, target)) {
+        return;
+      }
       set({
         isLoadingJobs: false,
         error: extractError(err, 'Failed to load ingestion jobs'),
@@ -185,5 +205,8 @@ export const useIngestionStore = create<IngestionStoreState>((set, get) => ({
 
   clearError: () => set({ error: null }),
 
-  reset: () => set({ ...initialState }),
+  reset: () => {
+    fetchJobsRequestSeq += 1;
+    set({ ...initialState });
+  },
 }));

@@ -520,5 +520,90 @@ describe('EnterpriseChartWorkspace (TDD)', () => {
         });
       });
     });
+
+    it('wipes stale useStructureStore canvas and history before fetching a new chart and on returning to dashboard', async () => {
+      useStructureStore.setState({
+        isReadOnly: false,
+        metadata: {
+          chartTitle: 'Stale Previous Trust',
+          effectiveDate: '2020-01-01',
+          confidentialityNotice: 'STALE',
+        },
+        entities: [{ id: 'stale_1', name: 'Stale Entity', type: 'trust', jurisdiction: 'Jersey' } as any],
+        undoHistory: [{ metadata: { chartTitle: 'Old' } as any, entities: [], relationships: [] }],
+        redoHistory: [{ metadata: { chartTitle: 'Redo' } as any, entities: [], relationships: [] }],
+      });
+
+      let resolveChart: (val: any) => void = () => {};
+      vi.mocked(enterpriseApi.getChart).mockReturnValueOnce(
+        new Promise((resolve) => {
+          resolveChart = resolve;
+        }) as any
+      );
+
+      useEnterpriseStore.setState({
+        sessionState: 'aal2_authenticated',
+        currentUser: mockAdminUser,
+        activeChartId: 'chart_101',
+        activeVersion: 3,
+        activePermission: 'READ_WRITE',
+      });
+
+      render(<EnterpriseChartWorkspace />);
+
+      // Stale structure must be wiped before getChart even resolves
+      expect(useStructureStore.getState().entities).toEqual([]);
+      expect(useStructureStore.getState().metadata.chartTitle).toBe('New Trust Structure');
+      expect(useStructureStore.getState().undoHistory).toEqual([]);
+      expect(useStructureStore.getState().redoHistory).toEqual([]);
+
+      await act(async () => {
+        resolveChart(sampleChartPayload);
+      });
+
+      await waitFor(() => {
+        expect(useStructureStore.getState().metadata.chartTitle).toBe('Sterling Family Dynasty Trust');
+      });
+
+      // Returning cleanly to dashboard wipes structure store
+      fireEvent.click(screen.getByRole('button', { name: /Back to Dashboard/i }));
+      expect(useEnterpriseStore.getState().activeChartId).toBeNull();
+      expect(useStructureStore.getState().entities).toEqual([]);
+      expect(useStructureStore.getState().metadata.chartTitle).toBe('New Trust Structure');
+      expect(useStructureStore.getState().undoHistory).toEqual([]);
+      expect(useStructureStore.getState().redoHistory).toEqual([]);
+    });
+
+    it('wipes useStructureStore when confirming discard of unsaved changes', async () => {
+      vi.mocked(enterpriseApi.getChart).mockResolvedValueOnce(sampleChartPayload);
+
+      useEnterpriseStore.setState({
+        sessionState: 'aal2_authenticated',
+        currentUser: mockAdminUser,
+        activeChartId: 'chart_101',
+        activeVersion: 3,
+        activePermission: 'READ_WRITE',
+      });
+
+      render(<EnterpriseChartWorkspace />);
+
+      await waitFor(() => {
+        expect(useStructureStore.getState().metadata.chartTitle).toBe('Sterling Family Dynasty Trust');
+      });
+
+      act(() => {
+        useStructureStore.getState().setMetadata({ chartTitle: 'Dirty Unsaved Title' });
+        useStructureStore.getState().pushHistory();
+      });
+
+      fireEvent.click(screen.getByRole('button', { name: /Back to Dashboard/i }));
+      expect(screen.getByText('Unsaved Changes')).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: /Discard Changes/i }));
+      expect(useEnterpriseStore.getState().activeChartId).toBeNull();
+      expect(useStructureStore.getState().metadata.chartTitle).toBe('New Trust Structure');
+      expect(useStructureStore.getState().undoHistory).toEqual([]);
+      expect(useStructureStore.getState().redoHistory).toEqual([]);
+    });
   });
 });

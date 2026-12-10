@@ -833,6 +833,55 @@ describe('EnterpriseDashboard & Modals (TDD)', () => {
       expect(screen.getByText('Manage Chart Access')).toBeInTheDocument();
     });
 
+    it('ManageChartAccessModal disables Save when users roster is empty and guards handleSave', async () => {
+      useEnterpriseStore.setState({ users: [] });
+      render(
+        <ManageChartAccessModal chart={mockChart1} isOpen={true} onClose={() => {}} />
+      );
+
+      expect(
+        screen.getByText(/No organization users loaded\. Reload before saving permissions\./i)
+      ).toBeInTheDocument();
+
+      const saveBtn = screen.getByRole('button', { name: /Save Access Permissions/i });
+      expect(saveBtn).toBeDisabled();
+
+      // Verify defensive guard inside handleSave even if disabled is bypassed
+      const reactPropsKey = Object.keys(saveBtn).find((k) => k.startsWith('__reactProps$'));
+      const onClick = reactPropsKey ? (saveBtn as any)[reactPropsKey]?.onClick : undefined;
+      expect(typeof onClick).toBe('function');
+      await act(async () => {
+        await onClick();
+      });
+      expect(enterpriseApi.updateAssignments).not.toHaveBeenCalled();
+    });
+
+    it('ManageChartAccessModal catches updateAssignments rejection and displays inline error', async () => {
+      const onClose = vi.fn();
+      useEnterpriseStore.setState({ users: [mockAdminUser, mockRegularUser] });
+      vi.mocked(enterpriseApi.updateAssignments)
+        .mockRejectedValueOnce(new Error('Assignment update forbidden'))
+        .mockRejectedValueOnce('Unknown failure');
+
+      render(
+        <ManageChartAccessModal chart={mockChart1} isOpen={true} onClose={onClose} />
+      );
+
+      const saveBtn = screen.getByRole('button', { name: /Save Access Permissions/i });
+      fireEvent.click(saveBtn);
+
+      await waitFor(() => {
+        expect(screen.getByRole('alert')).toHaveTextContent('Assignment update forbidden');
+      });
+      expect(onClose).not.toHaveBeenCalled();
+
+      fireEvent.click(saveBtn);
+      await waitFor(() => {
+        expect(screen.getByRole('alert')).toHaveTextContent('Failed to update chart access permissions.');
+      });
+      expect(onClose).not.toHaveBeenCalled();
+    });
+
     it('displays backup-code login banner, opens AccountSecurityModal, and dismisses banner', async () => {
       vi.mocked(enterpriseApi.getMfaStatus).mockResolvedValue({
         mfa_enrolled: true,

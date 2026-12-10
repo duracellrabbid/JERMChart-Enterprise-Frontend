@@ -51,6 +51,8 @@ function extractError(err: unknown, fallback: string): string {
   return fallback;
 }
 
+let selectTrustRequestSeq = 0;
+
 export const useDocStore = create<DocStoreState>((set, get) => ({
   ...initialState,
 
@@ -77,17 +79,25 @@ export const useDocStore = create<DocStoreState>((set, get) => ({
   },
 
   selectTrust: async (trustId: string | null) => {
+    selectTrustRequestSeq += 1;
+    const reqId = selectTrustRequestSeq;
     set({ selectedTrustId: trustId, lineage: [], error: null });
     if (!trustId) {
-      set({ trustDocuments: [] });
+      set({ trustDocuments: [], loading: false });
       return;
     }
 
     set({ loading: true });
     try {
       const trustDocuments = await docstoreApi.listTrustDocuments(trustId);
+      if (reqId !== selectTrustRequestSeq) {
+        return;
+      }
       set({ trustDocuments, loading: false });
     } catch (err) {
+      if (reqId !== selectTrustRequestSeq) {
+        return;
+      }
       set({
         trustDocuments: [],
         loading: false,
@@ -100,6 +110,7 @@ export const useDocStore = create<DocStoreState>((set, get) => ({
     set({ loading: true, error: null });
     try {
       const created = await docstoreApi.createTrust(payload);
+      selectTrustRequestSeq += 1;
       set((state) => ({
         trusts: [created, ...state.trusts],
         selectedTrustId: created.id,
@@ -197,5 +208,8 @@ export const useDocStore = create<DocStoreState>((set, get) => ({
 
   clearError: () => set({ error: null }),
 
-  reset: () => set({ ...initialState }),
+  reset: () => {
+    selectTrustRequestSeq += 1;
+    set({ ...initialState });
+  },
 }));
