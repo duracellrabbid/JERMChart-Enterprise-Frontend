@@ -153,7 +153,7 @@ const DashboardActionBar: React.FC<DashboardActionBarProps> = ({
               className="flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-sm bg-accent-primary hover:bg-accent-primary-hover text-accent-primary-fg shadow-sm transition cursor-pointer border border-accent-primary"
             >
               <Plus className="w-4 h-4" />
-              <span>+ Create Chart</span>
+              <span>Create Chart</span>
             </button>
           </>
         ) : (

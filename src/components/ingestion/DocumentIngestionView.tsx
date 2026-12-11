@@ -5,7 +5,7 @@
  * Adheres strictly to Rule 4 (< 15 cognitive complexity) and Rule 5 (zero regex).
  */
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   AlertTriangle,
@@ -26,21 +26,10 @@ import type { DocstoreDocument, TrustSummary } from '../../types/docstore';
 import type { IngestionJobItem, IngestionJobStatus, IngestionTarget } from '../../types/ingestion';
 import { EmbeddingProfilePanel } from './EmbeddingProfilePanel';
 import { VisionApprovalModal } from './VisionApprovalModal';
-import { DOCUMENT_FAMILY_OPTIONS } from '../../utils/documentFamilies';
+import { DOCUMENT_FAMILY_OPTIONS, formatDocumentFamily } from '../../utils/documentFamilies';
+import { UPLOAD_ACCEPT_ATTRIBUTE, validateUploadFile } from '../../utils/fileValidation';
 
-export const MAX_INGESTION_FILE_BYTES = 50 * 1024 * 1024;
 const POLLING_INTERVAL_MS = 4000;
-
-const ALLOWED_INGESTION_EXTENSIONS = new Set([
-  '.pdf',
-  '.docx',
-  '.txt',
-  '.png',
-  '.jpg',
-  '.jpeg',
-  '.tif',
-  '.tiff',
-]);
 
 const STATUS_BADGE_STYLES: Record<IngestionJobStatus, string> = {
   QUEUED:
@@ -74,25 +63,6 @@ function getStageProgress(job: IngestionJobItem): number {
     return 75;
   }
   return Math.min(100, Math.max(STAGE_PROGRESS_MAP[job.status], job.stage_progress));
-}
-
-export function validateIngestionFile(file: File): string | null {
-  const name = file.name.trim();
-  const dotIndex = name.lastIndexOf('.');
-  if (dotIndex <= 0 || dotIndex === name.length - 1) {
-    return 'File must include a valid extension (.pdf, .docx, .txt, or image scan).';
-  }
-  const ext = name.slice(dotIndex).toLowerCase();
-  if (!ALLOWED_INGESTION_EXTENSIONS.has(ext)) {
-    return `Unsupported file type (${ext}). Allowed: PDF, DOCX, TXT, PNG, JPG, TIFF.`;
-  }
-  if (file.size <= 0) {
-    return 'Selected file is empty.';
-  }
-  if (file.size > MAX_INGESTION_FILE_BYTES) {
-    return 'File exceeds the 50 MB maximum upload size.';
-  }
-  return null;
 }
 
 function serializeTargetValue(target: IngestionTarget | null): string {
@@ -232,7 +202,7 @@ const IngestionSecurityBar: React.FC<IngestionSecurityBarProps> = ({
 
         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold rounded-sm border bg-emerald-50 text-emerald-800 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-700/50">
           <ShieldCheck className="w-3.5 h-3.5" />
-          <span>Zero-Egress Pipeline (Docling + Local Ollama)</span>
+          <span>Zero-Egress Pipeline (Local Document Parser + Private Local AI)</span>
         </span>
       </div>
 
@@ -248,7 +218,7 @@ const IngestionSecurityBar: React.FC<IngestionSecurityBarProps> = ({
           }`}
         >
           <Cpu className="w-3.5 h-3.5" />
-          <span>Embedding Profiles</span>
+          <span>Search Index Model</span>
         </button>
       )}
     </div>
@@ -266,6 +236,7 @@ const IngestionUploadPanel: React.FC<IngestionUploadPanelProps> = ({
   scopedDocuments,
   onUpload,
 }) => {
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [title, setTitle] = useState('');
   const [documentFamily, setDocumentFamily] = useState('trust_deed');
@@ -286,10 +257,11 @@ const IngestionUploadPanel: React.FC<IngestionUploadPanelProps> = ({
       setValidationError(null);
       return;
     }
-    const err = validateIngestionFile(nextFile);
+    const err = validateUploadFile(nextFile);
     if (err) {
       setFile(null);
       setValidationError(err);
+      fileInputRef.current!.value = '';
       return;
     }
     setFile(nextFile);
@@ -314,6 +286,7 @@ const IngestionUploadPanel: React.FC<IngestionUploadPanelProps> = ({
       });
       await onUpload(selectedTarget, formData);
       setFile(null);
+      fileInputRef.current!.value = '';
       setTitle('');
       setEffectiveDate('');
       setJurisdiction('');
@@ -338,7 +311,7 @@ const IngestionUploadPanel: React.FC<IngestionUploadPanelProps> = ({
           <span>Secure Document Upload</span>
         </h2>
         <p className="text-[11px] text-text-muted mt-0.5">
-          Encrypts with envelope KMS and enqueues zero-egress Docling + Ollama indexing.
+          Encrypts with envelope KMS and enqueues Private Local AI indexing via Local Document Parser.
         </p>
       </div>
 
@@ -354,9 +327,10 @@ const IngestionUploadPanel: React.FC<IngestionUploadPanelProps> = ({
             Document File <span className="text-accent-primary">*</span>
           </label>
           <input
+            ref={fileInputRef}
             id="ingestion-file"
             type="file"
-            accept=".pdf,.docx,.txt,.png,.jpg,.jpeg,.tif,.tiff"
+            accept={UPLOAD_ACCEPT_ATTRIBUTE}
             disabled={!selectedTarget || isSubmitting}
             onChange={(e) => handleFileChange(e.target.files?.[0] ?? null)}
             className="w-full text-xs text-text-primary file:mr-3 file:py-1.5 file:px-3 file:rounded-sm file:border file:border-border-subtle file:text-xs file:font-semibold file:bg-surface-card file:text-text-primary hover:file:bg-surface-hover"
@@ -542,8 +516,8 @@ const IngestionJobCard: React.FC<IngestionJobCardProps> = ({
             {document?.title ?? job.document_id}
           </span>
           {document?.document_family && (
-            <span className="px-1.5 py-0.5 text-[10px] font-semibold rounded-sm border border-border-subtle bg-surface-panel text-text-muted uppercase">
-              {document.document_family}
+            <span className="px-1.5 py-0.5 text-[10px] font-semibold rounded-sm border border-border-subtle bg-surface-panel text-text-muted">
+              {formatDocumentFamily(document.document_family)}
             </span>
           )}
         </div>
@@ -589,7 +563,7 @@ const IngestionJobCard: React.FC<IngestionJobCardProps> = ({
           <div className="flex items-center gap-2 text-xs text-amber-900 dark:text-amber-200">
             <AlertTriangle className="w-4 h-4 flex-shrink-0 text-amber-600 dark:text-amber-400" />
             <span>
-              Local Docling detected low text density
+              Local Document Parser detected low text density
               {job.flagged_pages.length > 0 ? (
                 <span className="font-tabular"> (pages {job.flagged_pages.join(', ')})</span>
               ) : null}
@@ -726,6 +700,7 @@ export const DocumentIngestionView: React.FC = () => {
   const isSubmittingAction = useIngestionStore((s) => s.isSubmittingAction);
   const embeddingStatus = useIngestionStore((s) => s.embeddingStatus);
   const error = useIngestionStore((s) => s.error);
+  const pollError = useIngestionStore((s) => s.pollError);
   const setSelectedTarget = useIngestionStore((s) => s.setSelectedTarget);
   const fetchJobs = useIngestionStore((s) => s.fetchJobs);
   const retryJob = useIngestionStore((s) => s.retryJob);
@@ -735,6 +710,7 @@ export const DocumentIngestionView: React.FC = () => {
   const startReindex = useIngestionStore((s) => s.startReindex);
   const cutoverProfile = useIngestionStore((s) => s.cutoverProfile);
   const clearError = useIngestionStore((s) => s.clearError);
+  const clearPollError = useIngestionStore((s) => s.clearPollError);
 
   const [showEmbeddingPanel, setShowEmbeddingPanel] = useState(false);
   const [visionModalJob, setVisionModalJob] = useState<IngestionJobItem | null>(null);
@@ -889,7 +865,7 @@ export const DocumentIngestionView: React.FC = () => {
       <div>
         <h1 className="font-chancery text-xl font-bold text-text-primary">Document Ingestion</h1>
         <p className="text-xs text-text-muted mt-0.5">
-          Zero-egress fiduciary document parsing, chunking, and local Ollama vector indexing
+          Zero-egress fiduciary document parsing, chunking, and Private Local AI vector indexing
         </p>
       </div>
 
@@ -904,6 +880,26 @@ export const DocumentIngestionView: React.FC = () => {
           setShowEmbeddingPanel((prev) => !prev);
         }}
       />
+
+      {pollError && (
+        <div
+          role="status"
+          className="flex items-center justify-between gap-3 text-xs text-amber-900 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700/60 p-3 rounded-sm"
+        >
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 flex-shrink-0 text-amber-600 dark:text-amber-400" />
+            <span>Live queue sync interrupted: {pollError}. Retrying automatically…</span>
+          </div>
+          <button
+            type="button"
+            onClick={clearPollError}
+            aria-label="Dismiss sync warning"
+            className="text-amber-800 hover:text-amber-950 dark:text-amber-300 dark:hover:text-white cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
 
       {error && (
         <div className="flex items-center justify-between gap-3 text-xs text-rose-800 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-800/60 p-3 rounded-sm">

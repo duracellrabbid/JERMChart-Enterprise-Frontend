@@ -9,21 +9,11 @@ import { getTrustDocumentContentUrl } from '../../services/docstoreApi';
 import { useDocStore } from '../../store/useDocStore';
 import { useEnterpriseStore } from '../../store/useEnterpriseStore';
 import type { DocstoreDocument, TrustSummary } from '../../types/docstore';
+import { formatDocumentFamily } from '../../utils/documentFamilies';
 import { DeleteDocumentModal } from './DeleteDocumentModal';
+import { DocumentStatusBadge } from './DocumentStatusBadge';
 import { DocumentUploadDrawer } from './DocumentUploadDrawer';
 import { SandboxedDocumentViewer } from './SandboxedDocumentViewer';
-
-function StatusBadge({ status }: { status: DocstoreDocument['status'] }) {
-  const styles =
-    status === 'SUPERSEDED'
-      ? 'bg-amber-50 text-amber-800 border-amber-300 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-700/50'
-      : 'bg-emerald-50 text-emerald-800 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-700/50';
-  return (
-    <span className={`px-2 py-0.5 text-[11px] font-semibold rounded-sm border ${styles}`}>
-      {status}
-    </span>
-  );
-}
 
 interface TrustSelectorSidebarProps {
   trusts: TrustSummary[];
@@ -148,13 +138,15 @@ const TrustDocumentRow: React.FC<TrustDocumentRowProps> = ({
         </div>
         <div className="text-[11px] text-text-dim font-mono">{doc.filename}</div>
       </td>
-      <td className="px-4 py-3 text-xs text-text-muted">{doc.document_family}</td>
+      <td className="px-4 py-3 text-xs text-text-muted">
+        {formatDocumentFamily(doc.document_family)}
+      </td>
       <td className="px-4 py-3 text-xs text-text-muted font-tabular">
         {doc.effective_date || '—'}
       </td>
       <td className="px-4 py-3 text-xs text-text-dim font-mono">v{doc.version}</td>
       <td className="px-4 py-3">
-        <StatusBadge status={doc.status} />
+        <DocumentStatusBadge status={doc.status} />
       </td>
       <td className="px-4 py-3 text-right">
         <div className="inline-flex items-center justify-end gap-2">
@@ -369,6 +361,7 @@ export const TrustWorkspaceView: React.FC = () => {
                 onClose={() => setIsUploadOpen(false)}
                 activeTrustId={activeTrust.id}
                 documents={trustDocuments}
+                corpusLabel={`Trust: ${activeTrust.name}`}
                 onUpload={async (formData) => {
                   await uploadTrustDocument(activeTrust.id, formData);
                 }}

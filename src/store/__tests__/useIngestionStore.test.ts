@@ -141,16 +141,38 @@ describe('useIngestionStore (TDD)', () => {
     expect(useIngestionStore.getState().error).toBeNull();
   });
 
-  it('handles fetchJobs errors, vision action errors, and embedding profile lifecycle', async () => {
+  it('handles fetchJobs pollError separately from action error, vision action errors, and embedding profile lifecycle', async () => {
     useIngestionStore.getState().setSelectedTarget({ kind: 'TRUST', trustId: 'trust_1' });
     vi.mocked(ingestionApi.listTrustIngestionJobs).mockRejectedValueOnce(new Error('Network error'));
     await useIngestionStore.getState().fetchJobs();
-    expect(useIngestionStore.getState().error).toBe('Network error');
+    expect(useIngestionStore.getState().pollError).toBe('Network error');
+    expect(useIngestionStore.getState().error).toBeNull();
     expect(useIngestionStore.getState().isLoadingJobs).toBe(false);
 
     vi.mocked(ingestionApi.listTrustIngestionJobs).mockRejectedValueOnce('unknown-err');
     await useIngestionStore.getState().fetchJobs();
-    expect(useIngestionStore.getState().error).toBe('Failed to load ingestion jobs');
+    expect(useIngestionStore.getState().pollError).toBe('Failed to load ingestion jobs');
+
+    // Background polling success/failure must not wipe an existing action error (retryJob / approveVision)
+    vi.mocked(ingestionApi.retryIngestionJob).mockRejectedValueOnce(new Error('Action error preserved'));
+    await expect(useIngestionStore.getState().retryJob('j1')).rejects.toThrow('Action error preserved');
+    expect(useIngestionStore.getState().error).toBe('Action error preserved');
+
+    vi.mocked(ingestionApi.listTrustIngestionJobs).mockResolvedValueOnce([]);
+    await useIngestionStore.getState().fetchJobs();
+    expect(useIngestionStore.getState().pollError).toBeNull();
+    expect(useIngestionStore.getState().error).toBe('Action error preserved');
+
+    vi.mocked(ingestionApi.listTrustIngestionJobs).mockRejectedValueOnce(new Error('Poll blip'));
+    await useIngestionStore.getState().fetchJobs();
+    expect(useIngestionStore.getState().pollError).toBe('Poll blip');
+    expect(useIngestionStore.getState().error).toBe('Action error preserved');
+
+    useIngestionStore.getState().clearPollError();
+    expect(useIngestionStore.getState().pollError).toBeNull();
+    expect(useIngestionStore.getState().error).toBe('Action error preserved');
+    useIngestionStore.getState().clearError();
+    expect(useIngestionStore.getState().error).toBeNull();
 
     vi.mocked(ingestionApi.approveVisionEgress).mockRejectedValueOnce('string-err');
     await expect(useIngestionStore.getState().approveVision('j1')).rejects.toBe('string-err');
@@ -261,6 +283,7 @@ describe('useIngestionStore (TDD)', () => {
     rejectSlow(new Error('Stale fetchJobs error'));
     await p4;
     expect(useIngestionStore.getState().error).toBeNull();
+    expect(useIngestionStore.getState().pollError).toBeNull();
     expect(useIngestionStore.getState().jobs).toEqual([]);
   });
 });

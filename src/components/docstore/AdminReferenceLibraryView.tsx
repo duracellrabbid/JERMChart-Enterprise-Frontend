@@ -9,7 +9,9 @@ import { getReferenceDocumentContentUrl } from '../../services/docstoreApi';
 import { useDocStore } from '../../store/useDocStore';
 import { useEnterpriseStore } from '../../store/useEnterpriseStore';
 import type { DocstoreDocument } from '../../types/docstore';
+import { formatDocumentFamily } from '../../utils/documentFamilies';
 import { DeleteDocumentModal } from './DeleteDocumentModal';
+import { DocumentStatusBadge } from './DocumentStatusBadge';
 import { DocumentUploadDrawer } from './DocumentUploadDrawer';
 import { SandboxedDocumentViewer } from './SandboxedDocumentViewer';
 
@@ -35,12 +37,16 @@ const ReferenceDocumentRow: React.FC<ReferenceDocumentRowProps> = ({
         </div>
         <div className="text-[11px] text-text-dim font-mono">{doc.filename}</div>
       </td>
-      <td className="px-4 py-3 text-xs text-text-muted">{doc.document_family}</td>
+      <td className="px-4 py-3 text-xs text-text-muted">
+        {formatDocumentFamily(doc.document_family)}
+      </td>
       <td className="px-4 py-3 text-xs text-text-muted font-tabular">
         {doc.effective_date || '—'}
       </td>
       <td className="px-4 py-3 text-xs text-text-dim font-mono">v{doc.version}</td>
-      <td className="px-4 py-3 text-xs text-text-muted">{doc.status}</td>
+      <td className="px-4 py-3">
+        <DocumentStatusBadge status={doc.status} />
+      </td>
       <td className="px-4 py-3 text-right">
         <div className="inline-flex items-center justify-end gap-2">
           <button

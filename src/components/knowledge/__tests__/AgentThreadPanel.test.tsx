@@ -186,6 +186,11 @@ describe('AgentThreadPanel (TDD)', () => {
       />
     );
 
+    // Plain-language Operate label for Tier-2 proposal card & Private Local AI provider option
+    expect(screen.getByText('Proposed Chart Update — Approval Required')).toBeInTheDocument();
+    expect(screen.queryByText('Tier-2 Mutating Proposal')).not.toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Private Local AI (Zero-Egress Local)' })).toBeInTheDocument();
+
     const approveBtn = screen.getByRole('button', { name: /Approve & Apply/i });
     const rejectBtn = screen.getByRole('button', { name: /^Reject$/i });
     expect(approveBtn).not.toBeDisabled();

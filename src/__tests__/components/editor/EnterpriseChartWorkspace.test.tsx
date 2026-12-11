@@ -2,6 +2,8 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { EnterpriseChartWorkspace } from '../../../components/editor/EnterpriseChartWorkspace';
 import { useEnterpriseStore } from '../../../store/useEnterpriseStore';
+import { useFeatureFlagsStore } from '../../../store/useFeatureFlagsStore';
+import { useKnowledgeStore } from '../../../store/useKnowledgeStore';
 import * as enterpriseApi from '../../../services/enterpriseApi';
 import type { EnterpriseUser } from '../../../types/enterprise';
 import { useStructureStore } from '@client/store/useStructureStore';
@@ -183,6 +185,7 @@ describe('EnterpriseChartWorkspace (TDD)', () => {
       render(<EnterpriseChartWorkspace />);
 
       expect(enterpriseApi.getChart).not.toHaveBeenCalled();
+      expect(screen.queryByRole('status')).not.toBeInTheDocument();
       expect(useStructureStore.getState().metadata.chartTitle).toBe('Sterling Family Dynasty Trust');
     });
   });
@@ -252,6 +255,44 @@ describe('EnterpriseChartWorkspace (TDD)', () => {
       fireEvent.click(discardBtn);
 
       expect(useEnterpriseStore.getState().activeChartId).toBeNull();
+    });
+
+    it('clears pendingResearchScope in handleCancelDiscard when canceling Open in Full Research with unsaved changes', async () => {
+      vi.mocked(enterpriseApi.getChart).mockResolvedValueOnce({
+        ...sampleChartPayload,
+        trust_id: 'trust_alpha',
+      } as any);
+      useFeatureFlagsStore.setState({
+        flags: { docstore: true, rag_ingestion: false, rag_search: true, kb_chat: false },
+        loaded: true,
+      });
+      useKnowledgeStore.getState().reset();
+      useEnterpriseStore.setState({
+        sessionState: 'aal2_authenticated',
+        currentUser: mockAdminUser,
+        activeChartId: 'chart_101',
+        activeTrustId: 'trust_alpha',
+        activeVersion: 3,
+        activePermission: 'READ_WRITE',
+      });
+
+      render(<EnterpriseChartWorkspace />);
+      await waitFor(() => {
+        expect(useStructureStore.getState().metadata.chartTitle).toBe('Sterling Family Dynasty Trust');
+      });
+
+      useStructureStore.getState().setMetadata({ chartTitle: 'Dirty Chart Title' });
+
+      fireEvent.click(screen.getByRole('button', { name: /Knowledge/i }));
+      fireEvent.click(screen.getByRole('button', { name: /Open in Full Research/i }));
+
+      expect(screen.getByRole('heading', { name: /Unsaved Changes/i })).toBeInTheDocument();
+      expect(useKnowledgeStore.getState().pendingResearchScope).toBe('trust_alpha');
+
+      fireEvent.click(screen.getByRole('button', { name: /Keep Editing/i }));
+      expect(screen.queryByRole('heading', { name: /Unsaved Changes/i })).not.toBeInTheDocument();
+      expect(useKnowledgeStore.getState().pendingResearchScope).toBeNull();
+      expect(useEnterpriseStore.getState().activeChartId).toBe('chart_101');
     });
   });
 
@@ -400,8 +441,10 @@ describe('EnterpriseChartWorkspace (TDD)', () => {
       expect(useStructureStore.getState().metadata.chartTitle).toBe('My Special Edits');
     });
 
-    it('handles initial getChart failure gracefully', async () => {
-      vi.mocked(enterpriseApi.getChart).mockRejectedValueOnce(new Error('Fetch failed'));
+    it('surfaces initial getChart failure in a dismissible error banner', async () => {
+      vi.mocked(enterpriseApi.getChart)
+        .mockRejectedValueOnce(new Error('Fetch failed'))
+        .mockRejectedValueOnce('unknown-failure');
 
       useEnterpriseStore.setState({
         sessionState: 'aal2_authenticated',
@@ -411,13 +454,17 @@ describe('EnterpriseChartWorkspace (TDD)', () => {
         activePermission: 'READ_WRITE',
       });
 
-      render(<EnterpriseChartWorkspace />);
+      const { unmount } = render(<EnterpriseChartWorkspace />);
 
-      await waitFor(() => {
-        expect(enterpriseApi.getChart).toHaveBeenCalledWith('chart_101');
-      });
-
+      const alert = await screen.findByRole('alert');
+      expect(alert).toHaveTextContent('Fetch failed');
+      fireEvent.click(screen.getByRole('button', { name: /Dismiss chart load error/i }));
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
       expect(screen.getByRole('button', { name: /Back to Dashboard/i })).toBeInTheDocument();
+      unmount();
+
+      render(<EnterpriseChartWorkspace />);
+      expect(await screen.findByRole('alert')).toHaveTextContent('Failed to load chart data.');
     });
 
     it('handles general 500 error during save without showing conflict modal', async () => {

@@ -1,12 +1,12 @@
 import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
-import { DOCUMENT_FAMILY_OPTIONS } from '../../utils/documentFamilies';
+import { DOCUMENT_FAMILY_OPTIONS, formatDocumentFamily } from '../../utils/documentFamilies';
 import { DocumentUploadDrawer } from '../../components/docstore/DocumentUploadDrawer';
 import { ScopeSecurityHeader } from '../../components/knowledge/ScopeSecurityHeader';
 
 describe('DOCUMENT_FAMILY_OPTIONS consistency', () => {
-  it('includes all canonical fiduciary document families', () => {
+  it('includes all canonical fiduciary document families with distinct human-readable labels', () => {
     const values = DOCUMENT_FAMILY_OPTIONS.map((opt) => opt.value);
     expect(values).toEqual([
       'trust_deed',
@@ -19,6 +19,12 @@ describe('DOCUMENT_FAMILY_OPTIONS consistency', () => {
       'correspondence',
       'general',
     ]);
+
+    expect(formatDocumentFamily('resolution_kyc')).toBe('Board / Trustee Resolution & KYC');
+    expect(formatDocumentFamily('minutes')).toBe('Meeting Minutes');
+    expect(formatDocumentFamily('trust_deed')).toBe('Trust Deed');
+    expect(formatDocumentFamily('custom_fiduciary_record')).toBe('Custom Fiduciary Record');
+    expect(formatDocumentFamily('   ')).toBe('');
   });
 
   it('exposes the exact same options in DocumentUploadDrawer and ScopeSecurityHeader', () => {

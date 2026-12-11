@@ -182,6 +182,7 @@ describe('TrustWorkspaceView, DocumentUploadDrawer & AdminReferenceLibraryView (
 
       expect(screen.getByRole('heading', { name: 'Meridian Family Trust' })).toBeInTheDocument();
       expect(screen.getByText('Original Settlement Deed')).toBeInTheDocument();
+      expect(screen.getByText('Trust Deed')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: /preview/i })).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: /upload document/i })).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: /delete/i })).not.toBeInTheDocument();
@@ -245,42 +246,72 @@ describe('TrustWorkspaceView, DocumentUploadDrawer & AdminReferenceLibraryView (
   });
 
   describe('DocumentUploadDrawer', () => {
-    it('requires file, title, document_family, and effective_date before enabling submit', () => {
+    it('shows inline validation feedback when submit is attempted with missing fields, validates files, and resets file input on close/upload', () => {
       const onUpload = vi.fn().mockResolvedValue(undefined);
       const onClose = vi.fn();
 
-      render(
+      const { rerender } = render(
         <DocumentUploadDrawer
           isOpen={true}
           onClose={onClose}
           activeTrustId="trust_ro"
           documents={[docTrustRo]}
+          corpusLabel="Trust: Meridian Family Trust"
           onUpload={onUpload}
         />
       );
 
-      const submitBtn = screen.getByRole('button', { name: /^upload$/i });
-      expect(submitBtn).toBeDisabled();
+      expect(screen.getByRole('heading', { name: /upload trust: meridian family trust/i })).toBeInTheDocument();
 
-      const fileInput = screen.getByLabelText(/document file/i);
+      const submitBtn = screen.getByRole('button', { name: /^upload$/i });
+      expect(submitBtn).not.toBeDisabled();
+
+      // Submitting empty form surfaces clear inline validation feedback
+      fireEvent.click(submitBtn);
+      const alert = screen.getByRole('alert');
+      expect(alert).toHaveTextContent(/document file/i);
+      expect(alert).toHaveTextContent(/title/i);
+      expect(alert).toHaveTextContent(/document family/i);
+      expect(alert).toHaveTextContent(/effective date/i);
+      expect(onUpload).not.toHaveBeenCalled();
+
+      // Unsupported file extension is rejected immediately and clears file input value
+      const fileInput = screen.getByLabelText(/document file/i) as HTMLInputElement;
+      fireEvent.change(fileInput, {
+        target: { files: [new File(['bad'], 'malware.exe', { type: 'application/octet-stream' })] },
+      });
+      expect(screen.getByRole('alert')).toHaveTextContent(/unsupported file type/i);
+
       const file = new File(['%PDF-1.4'], 'deed.pdf', { type: 'application/pdf' });
       fireEvent.change(fileInput, { target: { files: [file] } });
-      expect(submitBtn).toBeDisabled();
+      fireEvent.click(submitBtn);
+      expect(screen.getByRole('alert')).toHaveTextContent(/title/i);
 
       fireEvent.change(screen.getByLabelText(/title/i), {
         target: { value: 'Amended Deed' },
       });
-      expect(submitBtn).toBeDisabled();
-
       fireEvent.change(screen.getByLabelText(/document family/i), {
         target: { value: 'deed_of_variation' },
       });
-      expect(submitBtn).toBeDisabled();
+      fireEvent.click(submitBtn);
+      expect(screen.getByRole('alert')).toHaveTextContent(/effective date/i);
 
       fireEvent.change(screen.getByLabelText(/effective date/i), {
         target: { value: '2026-06-01' },
       });
-      expect(submitBtn).not.toBeDisabled();
+
+      // Closing drawer resets file input value
+      rerender(
+        <DocumentUploadDrawer
+          isOpen={false}
+          onClose={onClose}
+          activeTrustId="trust_ro"
+          documents={[docTrustRo]}
+          corpusLabel="Trust: Meridian Family Trust"
+          onUpload={onUpload}
+        />
+      );
+      expect(fileInput.value).toBe('');
     });
 
     it('scopes Supersedes dropdown strictly to active Trust non-deleted documents and submits FormData', async () => {
@@ -328,13 +359,17 @@ describe('TrustWorkspaceView, DocumentUploadDrawer & AdminReferenceLibraryView (
   });
 
   describe('AdminReferenceLibraryView', () => {
-    it('hides Upload and Delete for non-admin users while keeping Preview available', () => {
+    it('hides Upload and Delete for non-admin users while keeping Preview available and renders formatted family and StatusBadge', () => {
       useEnterpriseStore.setState({ currentUser: regularUser });
       useDocStore.setState({ referenceDocuments: [refDoc] });
 
       render(<AdminReferenceLibraryView />);
 
       expect(screen.getByText('Jersey Trusts Law 1984')).toBeInTheDocument();
+      expect(screen.getByText('General')).toBeInTheDocument();
+      const statusPill = screen.getByText('ACTIVE');
+      expect(statusPill.className).toContain('rounded-sm');
+      expect(statusPill.className).toContain('border');
       expect(screen.getByRole('button', { name: /preview/i })).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: /upload/i })).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: /delete/i })).not.toBeInTheDocument();
@@ -441,7 +476,9 @@ describe('TrustWorkspaceView, DocumentUploadDrawer & AdminReferenceLibraryView (
       });
 
       fireEvent.click(screen.getByRole('button', { name: /upload document/i }));
-      expect(screen.getByRole('dialog')).toBeInTheDocument();
+      const uploadDialog = screen.getByRole('dialog');
+      expect(uploadDialog).toBeInTheDocument();
+      expect(within(uploadDialog).getByRole('heading', { name: /upload trust: sterling dynasty trust/i })).toBeInTheDocument();
       const file = new File(['%PDF-1.4'], 'trust.pdf', { type: 'application/pdf' });
       fireEvent.change(screen.getByLabelText(/document file/i), { target: { files: [file] } });
       fireEvent.change(screen.getByLabelText(/title/i), { target: { value: 'Uploaded Trust Doc' } });

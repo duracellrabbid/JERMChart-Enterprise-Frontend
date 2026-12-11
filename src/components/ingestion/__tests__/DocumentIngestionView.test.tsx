@@ -1,7 +1,8 @@
 import React from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor, within, act } from '@testing-library/react';
-import { DocumentIngestionView, validateIngestionFile, MAX_INGESTION_FILE_BYTES } from '../DocumentIngestionView';
+import { DocumentIngestionView } from '../DocumentIngestionView';
+import { validateUploadFile, MAX_UPLOAD_BYTES } from '../../../utils/fileValidation';
 import { VisionApprovalModal } from '../VisionApprovalModal';
 import { EmbeddingProfilePanel } from '../EmbeddingProfilePanel';
 import { EnterpriseDashboard } from '../../dashboard/EnterpriseDashboard';
@@ -185,20 +186,21 @@ describe('DocumentIngestionView & Components (TDD)', () => {
     vi.useRealTimers();
   });
 
-  describe('validateIngestionFile (Rule 5 linear validator)', () => {
+  describe('validateUploadFile (Rule 5 linear validator)', () => {
     it('validates extension, empty files, and 50MB size cap without regex', () => {
-      expect(validateIngestionFile(new File(['data'], 'noextension'))).toMatch(/valid extension/i);
-      expect(validateIngestionFile(new File(['data'], '.hidden'))).toMatch(/valid extension/i);
-      expect(validateIngestionFile(new File(['data'], 'malware.exe'))).toMatch(/unsupported file type/i);
-      expect(validateIngestionFile(new File([], 'empty.pdf'))).toMatch(/empty/i);
+      expect(validateUploadFile(new File(['data'], 'noextension'))).toMatch(/valid extension/i);
+      expect(validateUploadFile(new File(['data'], '.hidden'))).toMatch(/valid extension/i);
+      expect(validateUploadFile(new File(['data'], 'malware.exe'))).toMatch(/unsupported file type/i);
+      expect(validateUploadFile(new File(['text'], 'notes.txt'))).toMatch(/unsupported file type/i);
+      expect(validateUploadFile(new File([], 'empty.pdf'))).toMatch(/empty/i);
 
       const oversized = new File(['x'], 'huge.pdf');
-      Object.defineProperty(oversized, 'size', { value: MAX_INGESTION_FILE_BYTES + 1 });
-      expect(validateIngestionFile(oversized)).toMatch(/50 MB/i);
+      Object.defineProperty(oversized, 'size', { value: MAX_UPLOAD_BYTES + 1 });
+      expect(validateUploadFile(oversized)).toMatch(/50 MB/i);
 
-      expect(validateIngestionFile(new File(['%PDF-1.4'], 'deed.pdf'))).toBeNull();
-      expect(validateIngestionFile(new File(['hello'], 'notes.txt'))).toBeNull();
-      expect(validateIngestionFile(new File(['PK'], 'amendment.DOCX'))).toBeNull();
+      expect(validateUploadFile(new File(['%PDF-1.4'], 'deed.pdf'))).toBeNull();
+      expect(validateUploadFile(new File(['PK'], 'schedule.xlsx'))).toBeNull();
+      expect(validateUploadFile(new File(['PK'], 'amendment.DOCX'))).toBeNull();
     });
   });
 
@@ -215,8 +217,9 @@ describe('DocumentIngestionView & Components (TDD)', () => {
 
       expect(within(selector).queryByRole('option', { name: /meridian readonly trust/i })).not.toBeInTheDocument();
       expect(within(selector).queryByRole('option', { name: /org reference library/i })).not.toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: /embedding profiles/i })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /search index model/i })).not.toBeInTheDocument();
       expect(screen.getByText(/zero-egress pipeline/i)).toBeInTheDocument();
+      expect(screen.getByText(/local document parser \+ private local ai/i)).toBeInTheDocument();
     });
 
     it('includes Org Reference Library and Embedding Profiles toggle for Admins', async () => {
@@ -237,9 +240,10 @@ describe('DocumentIngestionView & Components (TDD)', () => {
         expect(ingestionApi.listReferenceIngestionJobs).toHaveBeenCalled();
       });
 
-      // Toggle Embedding Profiles panel
-      fireEvent.click(screen.getByRole('button', { name: /embedding profiles/i }));
-      expect(await screen.findByText(/blue\/green embedding profiles/i)).toBeInTheDocument();
+      // Toggle Search Index Model panel
+      fireEvent.click(screen.getByRole('button', { name: /search index model/i }));
+      expect(await screen.findByRole('region', { name: /search index model/i })).toBeInTheDocument();
+      expect(screen.getByText(/768 dimensions/i)).toBeInTheDocument();
     });
 
     it('shows empty target notice when user has only READ_ONLY trusts and defaults Admin to ORG_REFERENCE', async () => {
@@ -316,6 +320,8 @@ describe('DocumentIngestionView & Components (TDD)', () => {
       expect(partialBar.className).not.toContain('bg-emerald-600');
       expect(screen.getByText('Docling worker timeout')).toBeInTheDocument();
       expect(screen.getByText('unknown_doc_id')).toBeInTheDocument();
+      expect(within(partialCard).getByText('Trust Deed')).toBeInTheDocument();
+      expect(screen.getByText(/local document parser detected low text density/i)).toBeInTheDocument();
       expect(screen.getByText(/pages 3, 5/i)).toBeInTheDocument();
 
       // Retry FAILED job
@@ -324,12 +330,13 @@ describe('DocumentIngestionView & Components (TDD)', () => {
         expect(ingestionApi.retryIngestionJob).toHaveBeenCalledWith('j_f');
       });
 
-      // Invalid file extension rejected client-side
-      const fileInput = screen.getByLabelText(/document file/i);
+      // Invalid file extension rejected client-side and clears native file input value
+      const fileInput = screen.getByLabelText(/document file/i) as HTMLInputElement;
       fireEvent.change(fileInput, {
         target: { files: [new File(['bad'], 'script.exe', { type: 'application/octet-stream' })] },
       });
       expect(screen.getByText(/unsupported file type/i)).toBeInTheDocument();
+      expect(fileInput.value).toBe('');
 
       // Valid file upload submits and refreshes jobs
       const validFile = new File(['%PDF-1.4'], 'restated_deed.pdf', { type: 'application/pdf' });
@@ -378,7 +385,9 @@ describe('DocumentIngestionView & Components (TDD)', () => {
       });
       fireEvent.change(selector, { target: { value: 'ORG_REFERENCE' } });
 
-      const validFile = new File(['text'], 'guidance.txt', { type: 'text/plain' });
+      const validFile = new File(['PK'], 'guidance.xlsx', {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      });
       fireEvent.change(screen.getByLabelText(/document file/i), { target: { files: [validFile] } });
       fireEvent.change(screen.getByLabelText(/document title/i), { target: { value: 'Tax Note 2026' } });
 
@@ -555,8 +564,9 @@ describe('DocumentIngestionView & Components (TDD)', () => {
       );
 
       expect(screen.getByText('40 / 100 chunks (40%)')).toBeInTheDocument();
+      expect(screen.getByText(/1024 dimensions/i)).toBeInTheDocument();
       expect(screen.getByRole('button', { name: /cut over active profile/i })).toBeDisabled();
-      expect(screen.getByRole('button', { name: /start blue\/green re-index/i })).toBeDisabled();
+      expect(screen.getByRole('button', { name: /start search index re-index/i })).toBeDisabled();
 
       // At 100%, Cut Over becomes enabled
       rerender(
@@ -620,7 +630,7 @@ describe('DocumentIngestionView & Components (TDD)', () => {
       fireEvent.change(screen.getByLabelText(/vector dimensions/i), {
         target: { value: '768' },
       });
-      fireEvent.click(screen.getByRole('button', { name: /start blue\/green re-index/i }));
+      fireEvent.click(screen.getByRole('button', { name: /start search index re-index/i }));
 
       await waitFor(() => {
         expect(onStartReindex).toHaveBeenCalledWith({
@@ -634,7 +644,7 @@ describe('DocumentIngestionView & Components (TDD)', () => {
       fireEvent.change(screen.getByLabelText(/candidate model name/i), {
         target: { value: 'bge-m3-next' },
       });
-      fireEvent.click(screen.getByRole('button', { name: /start blue\/green re-index/i }));
+      fireEvent.click(screen.getByRole('button', { name: /start search index re-index/i }));
       await waitFor(() => {
         expect(onStartReindex).toHaveBeenCalledTimes(2);
       });
@@ -673,7 +683,7 @@ describe('DocumentIngestionView & Components (TDD)', () => {
           onCutover={onCutover}
         />
       );
-      expect(screen.getByText(/no active embedding profile configured/i)).toBeInTheDocument();
+      expect(screen.getByText(/no active search index model configured/i)).toBeInTheDocument();
 
       fireEvent.click(screen.getByRole('button', { name: /refresh status/i }));
       expect(onRefresh).toHaveBeenCalled();
@@ -792,10 +802,19 @@ describe('DocumentIngestionView & Components (TDD)', () => {
       // Selecting an invalid/unknown target value exercises parseTargetValue fallback
       const selector = screen.getByLabelText(/target corpus/i);
       fireEvent.change(selector, { target: { value: '' } });
+      await waitFor(() => {
+        expect(ingestionApi.listTrustIngestionJobs).toHaveBeenCalledTimes(3);
+      });
 
-      // Store error banner rendering & dismiss button
-      useIngestionStore.setState({ error: 'STORE_QUEUE_ERR' });
+      // Store error banner and pollError banner rendering & dismiss buttons independently
+      act(() => {
+        useIngestionStore.setState({ error: 'STORE_QUEUE_ERR', pollError: 'SYNC_TIMEOUT' });
+      });
       expect(await screen.findByText('STORE_QUEUE_ERR')).toBeInTheDocument();
+      expect(screen.getByText(/SYNC_TIMEOUT/)).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: /dismiss sync warning/i }));
+      expect(screen.queryByText(/SYNC_TIMEOUT/)).not.toBeInTheDocument();
+      expect(screen.getByText('STORE_QUEUE_ERR')).toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: /dismiss error/i }));
       expect(screen.queryByText('STORE_QUEUE_ERR')).not.toBeInTheDocument();
     });

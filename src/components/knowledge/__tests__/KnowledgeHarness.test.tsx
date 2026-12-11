@@ -249,7 +249,10 @@ describe('KnowledgeHarness Core (TDD)', () => {
 
     // Empty submit triggers validation alert & dismisses cleanly
     fireEvent.click(screen.getByRole('button', { name: /^Search$/i }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Please enter a search query.');
+    const alertBanner = await screen.findByRole('alert');
+    expect(alertBanner).toHaveTextContent('Please enter a search query.');
+    const errorTextSpan = screen.getByText('Please enter a search query.');
+    expect(errorTextSpan.className).not.toContain('truncate');
     fireEvent.click(screen.getByRole('button', { name: /Dismiss knowledge error/i }));
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 

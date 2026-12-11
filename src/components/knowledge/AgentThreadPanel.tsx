@@ -241,7 +241,7 @@ const Tier2ProposalCard: React.FC<Tier2ProposalCardProps> = ({
     <div className="rounded-sm border border-accent-primary/60 bg-surface-card p-3 space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 text-[11px] font-semibold text-text-primary">
-          <span className="font-chancery">Tier-2 Mutating Proposal</span>
+          <span className="font-chancery">Proposed Chart Update — Approval Required</span>
           <span className="font-tabular text-text-muted">· {proposal.toolName}</span>
         </div>
         <span className="px-2 py-0.5 text-[11px] font-semibold rounded-sm border border-border-strong bg-surface-panel text-text-primary">
@@ -435,7 +435,7 @@ export const AgentThreadPanel: React.FC<AgentThreadPanelProps> = ({
               onChange={(e) => onChangeProvider(e.target.value as SynthesisProvider)}
               className="text-xs px-2 py-1 bg-surface-bg border border-border-strong rounded-sm text-text-primary focus:outline-none focus:ring-1 focus:ring-accent-primary focus:border-accent-primary"
             >
-              <option value="ollama">Ollama (Zero-Egress Local)</option>
+              <option value="ollama">Private Local AI (Zero-Egress Local)</option>
               <option value="gemini">Gemini (External Opt-In)</option>
             </select>
           </label>

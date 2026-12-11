@@ -72,14 +72,14 @@ export const EmbeddingProfilePanel: React.FC<EmbeddingProfilePanelProps> = ({
 
   return (
     <section
-      aria-label="Blue/Green Embedding Profiles"
+      aria-label="Search Index Model"
       className="bg-surface-panel border border-border-subtle rounded-sm p-4 space-y-4"
     >
       <div className="flex items-center justify-between gap-3 border-b border-border-subtle pb-3">
         <div className="flex items-center gap-2">
           <Cpu className="w-4 h-4 text-accent-primary" />
           <h2 className="font-chancery text-sm font-semibold text-text-primary">
-            Blue/Green Embedding Profiles
+            Search Index Model
           </h2>
         </div>
         <button
@@ -115,13 +115,13 @@ export const EmbeddingProfilePanel: React.FC<EmbeddingProfilePanelProps> = ({
               <div className="font-semibold text-text-primary">{activeProfile.model_name}</div>
               <div className="font-tabular text-[11px] text-text-muted flex flex-wrap gap-x-3">
                 <span>Provider: {activeProfile.provider}</span>
-                <span>{activeProfile.dimensions}d</span>
+                <span>{activeProfile.dimensions} dimensions</span>
                 <span>{status.total_chunks} indexed chunks</span>
               </div>
             </div>
           ) : (
             <p className="text-xs text-text-muted">
-              No active embedding profile configured yet.
+              No active search index model configured yet.
             </p>
           )}
         </div>
@@ -131,7 +131,7 @@ export const EmbeddingProfilePanel: React.FC<EmbeddingProfilePanelProps> = ({
           className="bg-surface-card border border-border-subtle rounded-sm p-3.5 space-y-2.5"
         >
           <div className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
-            Stage Candidate Re-Index (Local Ollama)
+            Stage Candidate Re-Index (Private Local AI)
           </div>
           <div className="grid grid-cols-3 gap-2">
             <div className="col-span-2">
@@ -169,7 +169,7 @@ export const EmbeddingProfilePanel: React.FC<EmbeddingProfilePanelProps> = ({
             disabled={!modelName.trim() || Boolean(candidateProfile) || isSubmitting}
             className="w-full px-3 py-1.5 text-xs font-semibold rounded-sm border border-accent-primary bg-accent-primary hover:bg-accent-primary-hover text-accent-primary-fg disabled:opacity-50 disabled:cursor-not-allowed transition cursor-pointer"
           >
-            Start Blue/Green Re-Index
+            Start Search Index Re-Index
           </button>
         </form>
       </div>
@@ -182,7 +182,7 @@ export const EmbeddingProfilePanel: React.FC<EmbeddingProfilePanelProps> = ({
                 Candidate: {candidateProfile.model_name}
               </span>
               <span className="font-tabular text-[11px] text-text-muted ml-2">
-                ({candidateProfile.dimensions}d · {candidateProfile.status})
+                ({candidateProfile.dimensions} dimensions · {candidateProfile.status})
               </span>
             </div>
             <span className="font-tabular text-xs font-semibold text-text-primary">

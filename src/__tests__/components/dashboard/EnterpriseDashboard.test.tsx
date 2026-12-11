@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react';
 import { EnterpriseDashboard } from '../../../components/dashboard/EnterpriseDashboard';
 import { AdminTeamModal } from '../../../components/dashboard/AdminTeamModal';
 import { ManageChartAccessModal } from '../../../components/dashboard/ManageChartAccessModal';
@@ -149,7 +149,10 @@ describe('EnterpriseDashboard & Modals (TDD)', () => {
       render(<EnterpriseDashboard />);
 
       expect(screen.getByRole('button', { name: /AI & OCR Settings/i })).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: /\+ Create Chart/i })).toBeInTheDocument();
+      const createBtn = screen.getByRole('button', { name: /^Create Chart$/i });
+      expect(createBtn).toBeInTheDocument();
+      expect(createBtn).toHaveTextContent('Create Chart');
+      expect(createBtn).not.toHaveTextContent('+ Create Chart');
       expect(screen.getByRole('button', { name: /Team & Admins \(2\/3\)/i })).toBeInTheDocument();
     });
 
@@ -221,7 +224,7 @@ describe('EnterpriseDashboard & Modals (TDD)', () => {
 
       render(<EnterpriseDashboard />);
 
-      fireEvent.click(screen.getByRole('button', { name: /\+ Create Chart/i }));
+      fireEvent.click(screen.getByRole('button', { name: /^Create Chart$/i }));
 
       expect(screen.getByText('Create New Structure Chart')).toBeInTheDocument();
 
@@ -233,7 +236,8 @@ describe('EnterpriseDashboard & Modals (TDD)', () => {
       fireEvent.change(refInput, { target: { value: 'REF-BOT-01' } });
       fireEvent.change(dateInput, { target: { value: '2026-11-15' } });
 
-      const submitBtn = screen.getByRole('button', { name: /^Create Chart$/i });
+      const dialog = screen.getByRole('dialog');
+      const submitBtn = within(dialog).getByRole('button', { name: /^Create Chart$/i });
       fireEvent.click(submitBtn);
 
       await waitFor(() => {
@@ -449,7 +453,7 @@ describe('EnterpriseDashboard & Modals (TDD)', () => {
       expect(screen.getByText('officer@acme.com')).toBeInTheDocument();
       expect(screen.getByText('User')).toBeInTheDocument();
 
-      expect(screen.queryByRole('button', { name: /\+ Create Chart/i })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /^Create Chart$/i })).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: /Team & Admins/i })).not.toBeInTheDocument();
 
       // No delete or access buttons
@@ -599,11 +603,12 @@ describe('EnterpriseDashboard & Modals (TDD)', () => {
 
       render(<EnterpriseDashboard />);
 
-      const createBtn = await screen.findByRole('button', { name: /\+ Create Chart/i });
+      const createBtn = await screen.findByRole('button', { name: /^Create Chart$/i });
       fireEvent.click(createBtn);
 
-      const titleInput = screen.getByLabelText(/Chart Title/i);
-      const submitBtn = screen.getByRole('button', { name: /^Create Chart$/i });
+      const dialog = screen.getByRole('dialog');
+      const titleInput = within(dialog).getByLabelText(/Chart Title/i);
+      const submitBtn = within(dialog).getByRole('button', { name: /^Create Chart$/i });
 
       // Empty submission
       fireEvent.change(titleInput, { target: { value: '   ' } });

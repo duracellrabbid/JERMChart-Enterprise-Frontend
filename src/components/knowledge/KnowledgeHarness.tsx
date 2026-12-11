@@ -104,17 +104,17 @@ const KnowledgeErrorBanner: React.FC<{
 }> = ({ error, onDismiss }) => (
   <div
     role="alert"
-    className="flex items-center justify-between gap-2 px-3 py-2 text-xs rounded-sm border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-300"
+    className="flex items-start justify-between gap-2 px-3 py-2 text-xs rounded-sm border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-300"
   >
-    <div className="flex items-center gap-2 min-w-0">
-      <AlertCircle className="w-4 h-4 shrink-0" />
-      <span className="truncate">{error}</span>
+    <div className="flex items-start gap-2 min-w-0">
+      <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+      <span className="break-words">{error}</span>
     </div>
     <button
       type="button"
       onClick={onDismiss}
       aria-label="Dismiss knowledge error"
-      className="text-rose-700 hover:text-rose-900 dark:text-rose-300 dark:hover:text-white cursor-pointer shrink-0"
+      className="text-rose-700 hover:text-rose-900 dark:text-rose-300 dark:hover:text-white cursor-pointer shrink-0 mt-0.5"
     >
       <X className="w-3.5 h-3.5" />
     </button>

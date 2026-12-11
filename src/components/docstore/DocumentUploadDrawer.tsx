@@ -3,11 +3,12 @@
  * Adheres strictly to Rule 4 (cognitive complexity < 15).
  */
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Upload, X } from 'lucide-react';
 import type { DocstoreDocument } from '../../types/docstore';
 import { useAccessibleModal } from '../common/useAccessibleModal';
 import { DOCUMENT_FAMILY_OPTIONS } from '../../utils/documentFamilies';
+import { UPLOAD_ACCEPT_ATTRIBUTE, validateUploadFile } from '../../utils/fileValidation';
 
 export interface DocumentUploadDrawerProps {
   isOpen: boolean;
@@ -55,6 +56,28 @@ function buildUploadFormData(fields: {
   return formData;
 }
 
+function getMissingUploadFields(fields: {
+  file: File | null;
+  title: string;
+  documentFamily: string;
+  effectiveDate: string;
+}): string[] {
+  const missing: string[] = [];
+  if (!fields.file) {
+    missing.push('Document File');
+  }
+  if (!fields.title.trim()) {
+    missing.push('Title');
+  }
+  if (!fields.documentFamily) {
+    missing.push('Document Family');
+  }
+  if (!fields.effectiveDate) {
+    missing.push('Effective Date');
+  }
+  return missing;
+}
+
 export const DocumentUploadDrawer: React.FC<DocumentUploadDrawerProps> = ({
   isOpen,
   onClose,
@@ -64,6 +87,7 @@ export const DocumentUploadDrawer: React.FC<DocumentUploadDrawerProps> = ({
   corpusLabel = 'Trust Document',
 }) => {
   const { modalRef } = useAccessibleModal({ isOpen, onClose });
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [title, setTitle] = useState('');
   const [documentFamily, setDocumentFamily] = useState('');
@@ -95,11 +119,27 @@ export const DocumentUploadDrawer: React.FC<DocumentUploadDrawerProps> = ({
     return null;
   }
 
-  const isFormValid = Boolean(file && title.trim() && documentFamily && effectiveDate);
+  const handleFileChange = (nextFile: File | null) => {
+    if (!nextFile) {
+      setFile(null);
+      return;
+    }
+    const validationError = validateUploadFile(nextFile);
+    if (validationError) {
+      setFile(null);
+      setError(validationError);
+      fileInputRef.current!.value = '';
+      return;
+    }
+    setFile(nextFile);
+    setError(null);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!file || !isFormValid) {
+    const missing = getMissingUploadFields({ file, title, documentFamily, effectiveDate });
+    if (missing.length > 0) {
+      setError(`Please provide required fields: ${missing.join(', ')}.`);
       return;
     }
 
@@ -107,7 +147,7 @@ export const DocumentUploadDrawer: React.FC<DocumentUploadDrawerProps> = ({
     setError(null);
     try {
       const formData = buildUploadFormData({
-        file,
+        file: file as File,
         title,
         documentFamily,
         effectiveDate,
@@ -115,6 +155,7 @@ export const DocumentUploadDrawer: React.FC<DocumentUploadDrawerProps> = ({
         supersedesDocId,
       });
       await onUpload(formData);
+      fileInputRef.current!.value = '';
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to upload document');
@@ -152,7 +193,10 @@ export const DocumentUploadDrawer: React.FC<DocumentUploadDrawerProps> = ({
 
         <form noValidate onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-4">
           {error && (
-            <div className="text-xs text-rose-800 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-800/50 p-2.5 rounded-sm">
+            <div
+              role="alert"
+              className="text-xs text-rose-800 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-800/50 p-2.5 rounded-sm"
+            >
               {error}
             </div>
           )}
@@ -165,10 +209,11 @@ export const DocumentUploadDrawer: React.FC<DocumentUploadDrawerProps> = ({
               Document File <span className="text-accent-primary">*</span>
             </label>
             <input
+              ref={fileInputRef}
               id="doc-upload-file"
               type="file"
-              accept=".pdf,.png,.jpg,.jpeg,.tif,.tiff,.docx,.txt"
-              onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+              accept={UPLOAD_ACCEPT_ATTRIBUTE}
+              onChange={(e) => handleFileChange(e.target.files?.[0] ?? null)}
               className="w-full text-xs text-text-primary file:mr-3 file:py-1.5 file:px-3 file:rounded-sm file:border file:border-border-subtle file:text-xs file:font-semibold file:bg-surface-card file:text-text-primary hover:file:bg-surface-hover"
               required
             />
@@ -281,7 +326,7 @@ export const DocumentUploadDrawer: React.FC<DocumentUploadDrawerProps> = ({
             </button>
             <button
               type="submit"
-              disabled={!isFormValid || isSubmitting}
+              disabled={isSubmitting}
               className="px-4 py-2 text-xs font-semibold text-accent-primary-fg bg-accent-primary hover:bg-accent-primary-hover rounded-sm disabled:opacity-50 transition cursor-pointer border border-accent-primary"
             >
               {isSubmitting ? 'Uploading...' : 'Upload'}

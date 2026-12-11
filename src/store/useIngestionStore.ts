@@ -49,6 +49,7 @@ export interface IngestionStoreState {
   isSubmittingAction: boolean;
   embeddingStatus: EmbeddingProfileStatus | null;
   error: string | null;
+  pollError: string | null;
 
   setSelectedTarget: (target: IngestionTarget | null) => void;
   fetchJobs: (targetOverride?: IngestionTarget | null) => Promise<void>;
@@ -59,6 +60,7 @@ export interface IngestionStoreState {
   startReindex: (payload: StartReindexPayload) => Promise<void>;
   cutoverProfile: (targetProfileId?: string) => Promise<void>;
   clearError: () => void;
+  clearPollError: () => void;
   reset: () => void;
 }
 
@@ -69,6 +71,7 @@ const initialState = {
   isSubmittingAction: false,
   embeddingStatus: null as EmbeddingProfileStatus | null,
   error: null as string | null,
+  pollError: null as string | null,
 };
 
 export const useIngestionStore = create<IngestionStoreState>((set, get) => ({
@@ -76,7 +79,7 @@ export const useIngestionStore = create<IngestionStoreState>((set, get) => ({
 
   setSelectedTarget: (target) => {
     fetchJobsRequestSeq += 1;
-    set({ selectedTarget: target, jobs: [], error: null });
+    set({ selectedTarget: target, jobs: [], error: null, pollError: null });
   },
 
   fetchJobs: async (targetOverride) => {
@@ -88,7 +91,7 @@ export const useIngestionStore = create<IngestionStoreState>((set, get) => ({
       return;
     }
 
-    set({ isLoadingJobs: true, error: null });
+    set({ isLoadingJobs: true, pollError: null });
     try {
       const jobs =
         target.kind === 'TRUST'
@@ -97,14 +100,14 @@ export const useIngestionStore = create<IngestionStoreState>((set, get) => ({
       if (reqId !== fetchJobsRequestSeq || !isSameTarget(get().selectedTarget, target)) {
         return;
       }
-      set({ jobs, isLoadingJobs: false });
+      set({ jobs, isLoadingJobs: false, pollError: null });
     } catch (err) {
       if (reqId !== fetchJobsRequestSeq || !isSameTarget(get().selectedTarget, target)) {
         return;
       }
       set({
         isLoadingJobs: false,
-        error: extractError(err, 'Failed to load ingestion jobs'),
+        pollError: extractError(err, 'Failed to load ingestion jobs'),
       });
     }
   },
@@ -182,7 +185,7 @@ export const useIngestionStore = create<IngestionStoreState>((set, get) => ({
     } catch (err) {
       set({
         isSubmittingAction: false,
-        error: extractError(err, 'Failed to start blue/green re-index'),
+        error: extractError(err, 'Failed to start search index re-index'),
       });
       throw err;
     }
@@ -204,6 +207,7 @@ export const useIngestionStore = create<IngestionStoreState>((set, get) => ({
   },
 
   clearError: () => set({ error: null }),
+  clearPollError: () => set({ pollError: null }),
 
   reset: () => {
     fetchJobsRequestSeq += 1;

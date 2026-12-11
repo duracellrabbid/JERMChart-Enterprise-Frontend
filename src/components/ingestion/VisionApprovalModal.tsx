@@ -90,7 +90,7 @@ export const VisionApprovalModal: React.FC<VisionApprovalModalProps> = ({
           <div className="bg-surface-bg border border-border-subtle rounded-sm p-3 space-y-1">
             <div className="flex items-center gap-1.5 font-semibold text-text-primary">
               <FileWarning className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-              <span>Local Docling Scan Diagnostic</span>
+              <span>Local Document Parser Scan Diagnostic</span>
             </div>
             <p className="text-text-muted leading-relaxed">
               Local zero-egress parsing detected low text density or handwritten/degraded scan

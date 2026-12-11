@@ -6,7 +6,7 @@
  */
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { ArrowLeft, BookOpen, Shield, AlertTriangle } from 'lucide-react';
+import { ArrowLeft, BookOpen, Shield, AlertTriangle, X } from 'lucide-react';
 import ClientApp from '@client/App';
 import type { EnterpriseOcrAdapter } from '@client/services/ai/aiConfig';
 import { useStructureStore } from '@client/store/useStructureStore';
@@ -170,6 +170,7 @@ export const EnterpriseChartWorkspace: React.FC = () => {
   const [savedSnapshot, setSavedSnapshot] = useState<string>('');
   const [isSaving, setIsSaving] = useState(false);
   const [isWorkspaceLoading, setIsWorkspaceLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [showConflictModal, setShowConflictModal] = useState(false);
   const [showDiscardModal, setShowDiscardModal] = useState(false);
   const [llmStatus, setLlmStatus] = useState<EnterpriseLlmStatus | null>(null);
@@ -227,14 +228,17 @@ export const EnterpriseChartWorkspace: React.FC = () => {
     async (chartId: string) => {
       wipeStructureWorkspace(true);
       setIsWorkspaceLoading(true);
+      setLoadError(null);
       try {
         const data = await enterpriseApi.getChart(chartId);
         if (data.trust_id) {
           setFetchedTrustId(data.trust_id);
         }
         applyChartToCanvas(data.chart);
-      } catch {
-        // Handled by store/fallback
+      } catch (err: unknown) {
+        setLoadError(
+          err instanceof Error && err.message ? err.message : 'Failed to load chart data.'
+        );
       } finally {
         setIsWorkspaceLoading(false);
       }
@@ -280,6 +284,11 @@ export const EnterpriseChartWorkspace: React.FC = () => {
       wipeStructureWorkspace(false);
       setActiveChart(null, null, null);
     }
+  };
+
+  const handleCancelDiscard = () => {
+    setShowDiscardModal(false);
+    useKnowledgeStore.getState().setPendingResearchScope(null);
   };
 
   const handleConfirmDiscard = () => {
@@ -404,6 +413,26 @@ export const EnterpriseChartWorkspace: React.FC = () => {
   return (
     <div className="h-screen w-screen flex flex-row overflow-hidden relative">
       <div className="flex-1 min-w-0 h-full flex flex-col overflow-hidden">
+        {loadError && (
+          <div
+            role="alert"
+            className="flex items-center justify-between gap-3 px-4 py-2.5 text-xs bg-rose-50 dark:bg-rose-950/50 border-b border-rose-300 dark:border-rose-800 text-rose-800 dark:text-rose-300 shrink-0"
+          >
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 shrink-0" />
+              <span>{loadError}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setLoadError(null)}
+              aria-label="Dismiss chart load error"
+              className="text-rose-700 hover:text-rose-900 dark:text-rose-300 dark:hover:text-white cursor-pointer shrink-0"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        )}
+
         <ClientApp
           headerLeftSlot={headerLeftSlot}
           headerRightSlot={headerRightSlot}
@@ -423,7 +452,7 @@ export const EnterpriseChartWorkspace: React.FC = () => {
         />
       </FeatureGate>
 
-      {isWorkspaceLoading && (
+      {!activeChartData && isWorkspaceLoading && (
         <VaultLoadingOverlay subtitle="Initializing structure canvas..." />
       )}
 
@@ -435,7 +464,7 @@ export const EnterpriseChartWorkspace: React.FC = () => {
 
       <UnsavedChangesModal
         isOpen={showDiscardModal}
-        onCancel={() => setShowDiscardModal(false)}
+        onCancel={handleCancelDiscard}
         onConfirmDiscard={handleConfirmDiscard}
       />
     </div>

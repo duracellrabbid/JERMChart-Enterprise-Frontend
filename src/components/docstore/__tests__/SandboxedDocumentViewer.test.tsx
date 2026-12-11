@@ -836,4 +836,117 @@ describe('SandboxedDocumentViewer (TDD)', () => {
     });
     expect(screen.queryByTestId('pdf-citation-highlight')).not.toBeInTheDocument();
   });
+
+  it('supports direct page jump via Jump to page input, ArrowLeft/ArrowRight keyboard paging, formatted document family, and contentUrl=null error state', async () => {
+    const { getPageSpy } = createPdfMock(5);
+    const loadContent = vi.fn().mockResolvedValue(new ArrayBuffer(32));
+
+    const { rerender } = render(
+      <SandboxedDocumentViewer
+        inline={true}
+        document={governingDoc}
+        documents={[governingDoc]}
+        contentUrl="/api/v1/trusts/trust_1/documents/doc_v3/content"
+        onClose={vi.fn()}
+        loadContent={loadContent}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText(/Page 1 of 5/i)).toBeInTheDocument();
+    });
+    expect(screen.getByText('deed_2026.pdf · v3 · Trust Deed')).toBeInTheDocument();
+
+    const pageInput = screen.getByLabelText(/Jump to page/i) as HTMLInputElement;
+    expect(pageInput.value).toBe('1');
+
+    // Jump via Enter
+    fireEvent.change(pageInput, { target: { value: '4' } });
+    fireEvent.keyDown(pageInput, { key: 'Enter' });
+    await waitFor(() => {
+      expect(getPageSpy).toHaveBeenCalledWith(4);
+      expect(screen.getByText(/Page 4 of 5/i)).toBeInTheDocument();
+    });
+
+    // Clamping on blur (> numPages -> 5, < 1 -> 1, NaN -> resets to current page)
+    fireEvent.change(pageInput, { target: { value: '99' } });
+    fireEvent.blur(pageInput);
+    await waitFor(() => {
+      expect(screen.getByText(/Page 5 of 5/i)).toBeInTheDocument();
+    });
+    expect(pageInput.value).toBe('5');
+
+    fireEvent.change(pageInput, { target: { value: '0' } });
+    fireEvent.blur(pageInput);
+    await waitFor(() => {
+      expect(screen.getByText(/Page 1 of 5/i)).toBeInTheDocument();
+    });
+
+    fireEvent.change(pageInput, { target: { value: '' } });
+    fireEvent.blur(pageInput);
+    expect(pageInput.value).toBe('1');
+
+    // Submitting current page does not trigger redundant page change
+    fireEvent.change(pageInput, { target: { value: '1' } });
+    fireEvent.keyDown(pageInput, { key: 'Enter' });
+    expect(screen.getByText(/Page 1 of 5/i)).toBeInTheDocument();
+
+    // Non-Enter key inside pageInput is ignored
+    fireEvent.keyDown(pageInput, { key: 'Escape' });
+
+    // ArrowRight / ArrowLeft on window changes page, but is skipped inside input/textarea/select/contentEditable
+    fireEvent.keyDown(pageInput, { key: 'ArrowRight' });
+    expect(screen.getByText(/Page 1 of 5/i)).toBeInTheDocument();
+
+    const textarea = document.createElement('textarea');
+    document.body.appendChild(textarea);
+    fireEvent.keyDown(textarea, { key: 'ArrowRight' });
+    expect(screen.getByText(/Page 1 of 5/i)).toBeInTheDocument();
+    document.body.removeChild(textarea);
+
+    const selectEl = document.createElement('select');
+    document.body.appendChild(selectEl);
+    fireEvent.keyDown(selectEl, { key: 'ArrowRight' });
+    expect(screen.getByText(/Page 1 of 5/i)).toBeInTheDocument();
+    document.body.removeChild(selectEl);
+
+    const editableDiv = document.createElement('div');
+    Object.defineProperty(editableDiv, 'isContentEditable', { value: true });
+    document.body.appendChild(editableDiv);
+    fireEvent.keyDown(editableDiv, { key: 'ArrowRight' });
+    expect(screen.getByText(/Page 1 of 5/i)).toBeInTheDocument();
+    document.body.removeChild(editableDiv);
+
+    // Non-arrow key on window is ignored; non-HTMLElement target (document) bubbles and advances
+    fireEvent.keyDown(window, { key: 'a' });
+    expect(screen.getByText(/Page 1 of 5/i)).toBeInTheDocument();
+
+    fireEvent.keyDown(document, { key: 'ArrowRight' });
+    await waitFor(() => {
+      expect(screen.getByText(/Page 2 of 5/i)).toBeInTheDocument();
+    });
+
+    fireEvent.keyDown(window, { key: 'ArrowLeft' });
+    await waitFor(() => {
+      expect(screen.getByText(/Page 1 of 5/i)).toBeInTheDocument();
+    });
+
+    fireEvent.keyDown(window, { key: 'ArrowRight' });
+    await waitFor(() => {
+      expect(screen.getByText(/Page 2 of 5/i)).toBeInTheDocument();
+    });
+
+    // contentUrl === null renders clear error state instead of blank placeholder
+    rerender(
+      <SandboxedDocumentViewer
+        inline={true}
+        document={governingDoc}
+        documents={[governingDoc]}
+        contentUrl={null}
+        onClose={vi.fn()}
+        loadContent={loadContent}
+      />
+    );
+    expect(screen.getByText('Unable to resolve secure document stream.')).toBeInTheDocument();
+  });
 });

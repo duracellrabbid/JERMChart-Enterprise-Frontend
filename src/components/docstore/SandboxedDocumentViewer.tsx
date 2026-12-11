@@ -20,6 +20,7 @@ import {
 import { fetchDocumentContentBlob } from '../../services/docstoreApi';
 import type { DocstoreDocument, DocumentLineageNode } from '../../types/docstore';
 import type { CitationBBox, ViewerHighlightCitation } from '../../types/knowledge';
+import { formatDocumentFamily } from '../../utils/documentFamilies';
 import { useAccessibleModal } from '../common/useAccessibleModal';
 
 const IMAGE_MIME_TYPES = new Set(['image/png', 'image/jpeg', 'image/tiff']);
@@ -106,6 +107,40 @@ function clampPageNumber(page: number, numPages: number): number {
     return Math.max(1, page);
   }
   return Math.min(Math.max(1, page), numPages);
+}
+
+function isEditableTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) {
+    return false;
+  }
+  const tag = target.tagName;
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
+}
+
+function usePdfKeyboardNavigation(
+  active: boolean,
+  numPages: number,
+  setPageNumber: React.Dispatch<React.SetStateAction<number>>
+): void {
+  useEffect(() => {
+    if (!active || numPages <= 0) {
+      return;
+    }
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (isEditableTarget(e.target)) {
+        return;
+      }
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        setPageNumber((p) => Math.max(1, p - 1));
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        setPageNumber((p) => Math.min(numPages, p + 1));
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [active, numPages, setPageNumber]);
 }
 
 function ensurePdfWorkerConfigured(): void {
@@ -417,6 +452,7 @@ interface PdfToolbarProps {
   scale: number;
   onPrevPage: () => void;
   onNextPage: () => void;
+  onJumpToPage: (page: number) => void;
   onZoomOut: () => void;
   onZoomIn: () => void;
 }
@@ -427,9 +463,38 @@ const PdfToolbar: React.FC<PdfToolbarProps> = ({
   scale,
   onPrevPage,
   onNextPage,
+  onJumpToPage,
   onZoomOut,
   onZoomIn,
 }) => {
+  const [pageInput, setPageInput] = useState(String(pageNumber));
+
+  useEffect(() => {
+    setPageInput(String(pageNumber));
+  }, [pageNumber]);
+
+  const effectiveTotalPages = numPages || 1;
+
+  const commitPageInput = () => {
+    const parsed = Number.parseInt(pageInput, 10);
+    if (!Number.isFinite(parsed)) {
+      setPageInput(String(pageNumber));
+      return;
+    }
+    const clamped = clampPageNumber(parsed, effectiveTotalPages);
+    setPageInput(String(clamped));
+    if (clamped !== pageNumber) {
+      onJumpToPage(clamped);
+    }
+  };
+
+  const handleInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      commitPageInput();
+    }
+  };
+
   return (
     <div className="flex items-center justify-between px-6 py-2 bg-surface-card border-b border-border-subtle text-xs">
       <div className="flex items-center gap-2">
@@ -443,8 +508,19 @@ const PdfToolbar: React.FC<PdfToolbarProps> = ({
           <ChevronLeft className="w-3.5 h-3.5" />
         </button>
         <span className="font-tabular text-text-muted">
-          Page {pageNumber} of {numPages || 1}
+          Page {pageNumber} of {effectiveTotalPages}
         </span>
+        <input
+          type="number"
+          min={1}
+          max={effectiveTotalPages}
+          value={pageInput}
+          onChange={(e) => setPageInput(e.target.value)}
+          onKeyDown={handleInputKeyDown}
+          onBlur={commitPageInput}
+          aria-label="Jump to page"
+          className="w-12 px-1.5 py-0.5 text-center text-xs font-tabular bg-surface-bg border border-border-strong rounded-sm text-text-primary focus:outline-none focus:ring-1 focus:ring-accent-primary"
+        />
         <button
           type="button"
           onClick={onNextPage}
@@ -629,6 +705,7 @@ interface ViewerShellBodyProps {
   onSelectDocument?: (doc: DocstoreDocument) => void;
   onPrevPage: () => void;
   onNextPage: () => void;
+  onJumpToPage: (page: number) => void;
   onZoomOut: () => void;
   onZoomIn: () => void;
 }
@@ -650,6 +727,7 @@ const ViewerShellBody: React.FC<ViewerShellBodyProps> = ({
   onSelectDocument,
   onPrevPage,
   onNextPage,
+  onJumpToPage,
   onZoomOut,
   onZoomIn,
 }) => {
@@ -664,7 +742,7 @@ const ViewerShellBody: React.FC<ViewerShellBodyProps> = ({
             {doc.title}
           </h2>
           <p className="text-[11px] text-text-muted font-mono truncate">
-            {doc.filename} · v{doc.version} · {doc.document_family}
+            {doc.filename} · v{doc.version} · {formatDocumentFamily(doc.document_family)}
           </p>
         </div>
         <button
@@ -692,6 +770,7 @@ const ViewerShellBody: React.FC<ViewerShellBodyProps> = ({
           scale={scale}
           onPrevPage={onPrevPage}
           onNextPage={onNextPage}
+          onJumpToPage={onJumpToPage}
           onZoomOut={onZoomOut}
           onZoomIn={onZoomIn}
         />
@@ -729,6 +808,9 @@ export const SandboxedDocumentViewer: React.FC<SandboxedDocumentViewerProps> = (
   const { numPages, pageNumber, setPageNumber, scale, setScale, renderError } =
     usePdfCanvasRenderer(pdfBuffer, canvasRef, highlightCitation?.page);
 
+  const isPdfActive = Boolean(doc && doc.mime_type === 'application/pdf' && contentUrl !== null);
+  usePdfKeyboardNavigation(isPdfActive, numPages, setPageNumber);
+
   const governingDoc = useMemo(() => {
     if (!doc) {
       return null;
@@ -747,24 +829,27 @@ export const SandboxedDocumentViewer: React.FC<SandboxedDocumentViewerProps> = (
     return null;
   }
 
+  const streamError = contentUrl === null ? 'Unable to resolve secure document stream.' : null;
+
   const body = (
     <ViewerShellBody
       doc={doc}
       governingDoc={governingDoc}
       highlightCitation={highlightCitation}
       highlightRect={highlightRect}
-      isPdf={doc.mime_type === 'application/pdf'}
+      isPdf={isPdfActive}
       pageNumber={pageNumber}
       numPages={numPages}
       scale={scale}
       loading={loading}
-      combinedError={error || renderError}
+      combinedError={streamError || error || renderError}
       imageUrl={imageUrl}
       canvasRef={canvasRef}
       onClose={onClose}
       onSelectDocument={onSelectDocument}
       onPrevPage={() => setPageNumber((p) => Math.max(1, p - 1))}
       onNextPage={() => setPageNumber((p) => Math.min(numPages, p + 1))}
+      onJumpToPage={(nextPage) => setPageNumber(nextPage)}
       onZoomOut={() => setScale((s) => Math.max(MIN_SCALE, Number((s - SCALE_STEP).toFixed(2))))}
       onZoomIn={() => setScale((s) => Math.min(MAX_SCALE, Number((s + SCALE_STEP).toFixed(2))))}
     />
