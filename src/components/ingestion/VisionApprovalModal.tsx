@@ -145,7 +145,7 @@ export const VisionApprovalModal: React.FC<VisionApprovalModalProps> = ({
             type="button"
             disabled={!externalVisionEnabled || isSubmitting}
             onClick={() => void onApprove(job.id)}
-            className="px-3.5 py-2 text-xs font-semibold rounded-sm border border-accent-primary bg-accent-primary hover:bg-accent-primary-hover text-accent-primary-fg disabled:opacity-50 disabled:cursor-not-allowed transition cursor-pointer"
+            className="px-3.5 py-2 text-xs font-semibold rounded-sm border border-amber-700 bg-amber-600 hover:bg-amber-700 text-white disabled:opacity-50 disabled:cursor-not-allowed transition cursor-pointer"
           >
             Approve External OCR (Logged)
           </button>

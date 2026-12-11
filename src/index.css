@@ -22,6 +22,21 @@
   --color-chancery-gold-light: #f59e0b;
 }
 
+/* Decouple Primary CTA tokens from warning amber */
+:root,
+[data-export-theme="light"] {
+  --accent-primary: #1e293b;
+  --accent-primary-hover: #0f172a;
+  --accent-primary-fg: #ffffff;
+}
+
+[data-theme="dark"],
+[data-export-theme="dark"] {
+  --accent-primary: #e2e8f0;
+  --accent-primary-hover: #f8fafc;
+  --accent-primary-fg: #07090e;
+}
+
 /* Sovereign Seal Medallion */
 .chancery-seal {
   display: inline-flex;

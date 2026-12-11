@@ -305,7 +305,15 @@ describe('DocumentIngestionView & Components (TDD)', () => {
       expect(screen.getByText('INDEXED')).toBeInTheDocument();
       expect(screen.getByText('NEEDS_VISION_APPROVAL')).toBeInTheDocument();
       expect(screen.getByText('LOCAL_ONLY_PARTIAL')).toBeInTheDocument();
+      expect(screen.getByText('Partial — Unreadable Pages Excluded (Local Only)')).toBeInTheDocument();
       expect(screen.getByText('FAILED')).toBeInTheDocument();
+
+      const partialCard = screen.getByText('LOCAL_ONLY_PARTIAL').closest('article')!;
+      const partialBar = within(partialCard).getByRole('progressbar');
+      expect(partialBar).toHaveStyle({ width: '75%' });
+      expect(partialBar.className).toContain('bg-amber-500');
+      expect(partialBar.className).not.toContain('bg-emerald-500');
+      expect(partialBar.className).not.toContain('bg-emerald-600');
       expect(screen.getByText('Docling worker timeout')).toBeInTheDocument();
       expect(screen.getByText('unknown_doc_id')).toBeInTheDocument();
       expect(screen.getByText(/pages 3, 5/i)).toBeInTheDocument();
@@ -448,6 +456,10 @@ describe('DocumentIngestionView & Components (TDD)', () => {
 
       const approveBtn = within(dialog).getByRole('button', { name: /approve external ocr \(logged\)/i });
       expect(approveBtn).toBeEnabled();
+      expect(approveBtn.className).toContain('bg-amber-600');
+      expect(approveBtn.className).toContain('hover:bg-amber-700');
+      expect(approveBtn.className).toContain('border-amber-700');
+      expect(approveBtn.className).not.toContain('bg-accent-primary');
       fireEvent.click(approveBtn);
 
       await waitFor(() => {
@@ -905,6 +917,43 @@ describe('DocumentIngestionView & Components (TDD)', () => {
         .getAllByRole('option')
         .map((opt) => (opt as HTMLOptionElement).value);
       expect(optionValues).toEqual(DOCUMENT_FAMILY_OPTIONS.map((opt) => opt.value));
+    });
+
+    it('renders LOCAL_ONLY_PARTIAL re-open egress gate when external vision is enabled and admin-disabled note when disabled', async () => {
+      useEnterpriseStore.setState({ currentUser: regularUser });
+      const partialJob = makeJob({
+        id: 'j_partial_1',
+        status: 'LOCAL_ONLY_PARTIAL',
+        stage_progress: 100,
+        chunk_count: 14,
+      });
+      vi.mocked(ingestionApi.listTrustIngestionJobs).mockResolvedValue([partialJob]);
+
+      // 1) External vision enabled -> shows Review Egress Gate button and opens modal
+      const { unmount } = render(<DocumentIngestionView />);
+      expect(await screen.findByText('Partial — Unreadable Pages Excluded (Local Only)')).toBeInTheDocument();
+      const reviewBtn = screen.getByRole('button', { name: /review egress gate/i });
+      fireEvent.click(reviewBtn);
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+      unmount();
+
+      // 2) External vision disabled -> shows disabled-by-admin note and hides Review Egress Gate button
+      useIngestionStore.getState().reset();
+      useDocStore.getState().reset();
+      vi.mocked(enterpriseApi.getLlmStatus).mockResolvedValueOnce({
+        gemini_configured: false,
+        ollama_configured: true,
+        gemini_model: null,
+        allow_gemini_vision_fallback: false,
+        default_provider: 'ollama',
+      });
+
+      render(<DocumentIngestionView />);
+      expect(await screen.findByText('Partial — Unreadable Pages Excluded (Local Only)')).toBeInTheDocument();
+      expect(
+        screen.getByText(/external ocr is disabled by your organization administrator/i)
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /review egress gate/i })).not.toBeInTheDocument();
     });
   });
 });

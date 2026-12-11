@@ -54,7 +54,7 @@ const STATUS_BADGE_STYLES: Record<IngestionJobStatus, string> = {
   NEEDS_VISION_APPROVAL:
     'bg-amber-50 text-amber-900 border-amber-400 dark:bg-amber-950/60 dark:text-amber-200 dark:border-amber-600/70',
   LOCAL_ONLY_PARTIAL:
-    'bg-surface-panel text-text-muted border-border-strong',
+    'bg-surface-panel text-amber-800 border-amber-300 dark:text-amber-300 dark:border-amber-700/60',
   FAILED:
     'bg-rose-50 text-rose-800 border-rose-300 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-700/50',
 };
@@ -65,9 +65,16 @@ const STAGE_PROGRESS_MAP: Record<IngestionJobStatus, number> = {
   EMBEDDING: 75,
   INDEXED: 100,
   NEEDS_VISION_APPROVAL: 45,
-  LOCAL_ONLY_PARTIAL: 100,
+  LOCAL_ONLY_PARTIAL: 75,
   FAILED: 50,
 };
+
+function getStageProgress(job: IngestionJobItem): number {
+  if (job.status === 'LOCAL_ONLY_PARTIAL') {
+    return 75;
+  }
+  return Math.min(100, Math.max(STAGE_PROGRESS_MAP[job.status], job.stage_progress));
+}
 
 export function validateIngestionFile(file: File): string | null {
   const name = file.name.trim();
@@ -133,8 +140,11 @@ function isTargetAllowed(
 }
 
 function getProgressBarFillClass(status: IngestionJobStatus): string {
-  if (status === 'INDEXED' || status === 'LOCAL_ONLY_PARTIAL') {
+  if (status === 'INDEXED') {
     return 'bg-emerald-600 dark:bg-emerald-500';
+  }
+  if (status === 'LOCAL_ONLY_PARTIAL') {
+    return 'bg-amber-500';
   }
   if (status === 'FAILED') {
     return 'bg-rose-600 dark:bg-rose-500';
@@ -467,10 +477,46 @@ const IngestionUploadPanel: React.FC<IngestionUploadPanelProps> = ({
   );
 };
 
+interface LocalPartialNoticeProps {
+  job: IngestionJobItem;
+  externalVisionEnabled: boolean;
+  onOpenVisionGate: (job: IngestionJobItem) => void;
+}
+
+const LocalPartialNotice: React.FC<LocalPartialNoticeProps> = ({
+  job,
+  externalVisionEnabled,
+  onOpenVisionGate,
+}) => (
+  <div className="border border-amber-300 bg-amber-50/80 dark:border-amber-700/60 dark:bg-amber-950/30 rounded-sm p-2.5 flex flex-wrap items-center justify-between gap-2">
+    <div className="space-y-0.5 text-xs text-amber-900 dark:text-amber-200">
+      <div className="flex items-center gap-1.5 font-semibold">
+        <AlertTriangle className="w-3.5 h-3.5 flex-shrink-0 text-amber-600 dark:text-amber-400" />
+        <span>Partial — Unreadable Pages Excluded (Local Only)</span>
+      </div>
+      {!externalVisionEnabled && (
+        <p className="text-[11px] text-amber-800 dark:text-amber-300 pl-5">
+          External OCR is disabled by your Organization Administrator.
+        </p>
+      )}
+    </div>
+    {externalVisionEnabled && (
+      <button
+        type="button"
+        onClick={() => onOpenVisionGate(job)}
+        className="px-2.5 py-1 text-[11px] font-semibold rounded-sm border border-amber-700 bg-amber-600 hover:bg-amber-700 text-white transition cursor-pointer"
+      >
+        Review Egress Gate
+      </button>
+    )}
+  </div>
+);
+
 interface IngestionJobCardProps {
   job: IngestionJobItem;
   document?: DocstoreDocument;
   corpusLabel: string;
+  externalVisionEnabled: boolean;
   isSubmittingAction: boolean;
   onRetry: (jobId: string) => Promise<void>;
   onOpenVisionGate: (job: IngestionJobItem) => void;
@@ -480,11 +526,12 @@ const IngestionJobCard: React.FC<IngestionJobCardProps> = ({
   job,
   document,
   corpusLabel,
+  externalVisionEnabled,
   isSubmittingAction,
   onRetry,
   onOpenVisionGate,
 }) => {
-  const progressWidth = Math.max(STAGE_PROGRESS_MAP[job.status], job.stage_progress);
+  const progressWidth = getStageProgress(job);
   const progressClass = getProgressBarFillClass(job.status);
 
   return (
@@ -511,8 +558,13 @@ const IngestionJobCard: React.FC<IngestionJobCardProps> = ({
       <div className="space-y-1">
         <div className="h-1.5 w-full bg-border-subtle rounded-sm overflow-hidden">
           <div
+            role="progressbar"
+            aria-label="Pipeline progress"
+            aria-valuenow={progressWidth}
+            aria-valuemin={0}
+            aria-valuemax={100}
             className={`h-full transition-all ${progressClass}`}
-            style={{ width: `${Math.min(100, progressWidth)}%` }}
+            style={{ width: `${progressWidth}%` }}
           />
         </div>
         <div className="flex justify-between font-tabular text-[10px] text-text-dim">
@@ -547,11 +599,19 @@ const IngestionJobCard: React.FC<IngestionJobCardProps> = ({
           <button
             type="button"
             onClick={() => onOpenVisionGate(job)}
-            className="px-2.5 py-1 text-[11px] font-semibold rounded-sm border border-amber-600 bg-amber-600 hover:bg-amber-500 text-white transition cursor-pointer"
+            className="px-2.5 py-1 text-[11px] font-semibold rounded-sm border border-amber-700 bg-amber-600 hover:bg-amber-700 text-white transition cursor-pointer"
           >
             Review Egress Gate
           </button>
         </div>
+      )}
+
+      {job.status === 'LOCAL_ONLY_PARTIAL' && (
+        <LocalPartialNotice
+          job={job}
+          externalVisionEnabled={externalVisionEnabled}
+          onOpenVisionGate={onOpenVisionGate}
+        />
       )}
 
       {job.status === 'FAILED' && (
@@ -579,6 +639,7 @@ interface IngestionQueueProps {
   jobs: IngestionJobItem[];
   documentsById: Map<string, DocstoreDocument>;
   corpusLabel: string;
+  externalVisionEnabled: boolean;
   isLoadingJobs: boolean;
   isSubmittingAction: boolean;
   onRefresh: () => Promise<void>;
@@ -590,6 +651,7 @@ const IngestionQueue: React.FC<IngestionQueueProps> = ({
   jobs,
   documentsById,
   corpusLabel,
+  externalVisionEnabled,
   isLoadingJobs,
   isSubmittingAction,
   onRefresh,
@@ -635,6 +697,7 @@ const IngestionQueue: React.FC<IngestionQueueProps> = ({
               job={job}
               document={documentsById.get(job.document_id)}
               corpusLabel={corpusLabel}
+              externalVisionEnabled={externalVisionEnabled}
               isSubmittingAction={isSubmittingAction}
               onRetry={onRetry}
               onOpenVisionGate={onOpenVisionGate}
@@ -883,6 +946,7 @@ export const DocumentIngestionView: React.FC = () => {
             jobs={jobs}
             documentsById={documentsById}
             corpusLabel={corpusLabel}
+            externalVisionEnabled={externalVisionEnabled}
             isLoadingJobs={isLoadingJobs}
             isSubmittingAction={isSubmittingAction}
             onRefresh={() => fetchJobs(selectedTarget)}

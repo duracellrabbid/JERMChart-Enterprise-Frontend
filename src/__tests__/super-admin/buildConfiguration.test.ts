@@ -53,4 +53,20 @@ describe('Dual MPA Entrypoint & Anti-Crawling Configuration', () => {
     const content = fs.readFileSync(viteConfigPath, 'utf-8');
     expect(content.includes('super-admin-dev-rewrite')).toBe(true);
   });
+
+  it('decouples primary CTA tokens from warning amber in src/index.css while preserving Chancery gold seal', () => {
+    const indexCssPath = path.resolve(rootDir, 'src/index.css');
+    const content = fs.readFileSync(indexCssPath, 'utf-8');
+    expect(content).toContain('@import "../client/src/styles/theme.css";');
+    expect(content).toContain('--accent-primary: #1e293b;');
+    expect(content).toContain('--accent-primary-hover: #0f172a;');
+    expect(content).toContain('--accent-primary-fg: #ffffff;');
+    expect(content).toContain('--accent-primary: #e2e8f0;');
+    expect(content).toContain('--accent-primary-hover: #f8fafc;');
+    expect(content).toContain('--accent-primary-fg: #07090e;');
+    expect(content).not.toContain('--accent-primary: #b45309;');
+    expect(content).not.toContain('--accent-primary: #d97706;');
+    expect(content).toContain('--color-chancery-gold');
+    expect(content).toContain('.chancery-seal');
+  });
 });
