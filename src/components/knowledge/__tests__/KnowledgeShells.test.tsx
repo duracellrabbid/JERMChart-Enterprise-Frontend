@@ -470,7 +470,7 @@ describe('Knowledge Shells & App Wiring (TDD)', () => {
     expect(failedTrustView.contentUrl).toBe('/api/v1/trusts/trust_alpha/documents/doc_trust_1/content');
   });
 
-  it('ChartKnowledgePane hard-locks trustId, opens slide-over SandboxedDocumentViewer drawer, handles missing trustId, and supports expand', async () => {
+  it('ChartKnowledgePane renders unified dock header, collapses filters, opens wide split-capable citation modal with Esc dismissal, handles missing trustId, and supports expand', async () => {
     const supersededTrustDoc: DocstoreDocument = {
       ...trustDoc,
       id: 'doc_trust_old',
@@ -505,12 +505,21 @@ describe('Knowledge Shells & App Wiring (TDD)', () => {
       corpus_type: 'ORG_REFERENCE',
       trust_id: null,
       egress_mode: 'zero_egress_local',
-      hits: [],
+      hits: [
+        {
+          ...refHit,
+          provenance: {
+            ...refHit.provenance,
+            clause_ref: null,
+          },
+        },
+      ],
     });
 
     useDocStore.setState({
       trusts: [trustAlpha],
       trustDocuments: [supersededTrustDoc, governingTrustDoc],
+      referenceDocuments: [refDoc],
     });
     const onClose = vi.fn();
     const onExpand = vi.fn();
@@ -538,8 +547,19 @@ describe('Knowledge Shells & App Wiring (TDD)', () => {
 
     const pane = screen.getByTestId('chart-knowledge-pane');
     expect(pane).toBeInTheDocument();
+    // Single unified dock header (no duplicate Chart Knowledge + Knowledge Dossier headers)
+    expect(within(pane).getByText('Knowledge · Sterling Family Trust')).toBeInTheDocument();
+    expect(within(pane).queryByText('Chart Knowledge')).not.toBeInTheDocument();
+    expect(within(pane).queryByText('Knowledge Dossier')).not.toBeInTheDocument();
     expect(within(pane).queryByLabelText(/Research Scope/i)).not.toBeInTheDocument();
     expect(within(pane).getByText('Read-Only')).toBeInTheDocument();
+
+    // Filters popover in dock
+    expect(within(pane).queryByLabelText(/Document Family/i)).not.toBeInTheDocument();
+    fireEvent.click(within(pane).getByRole('button', { name: /Filters/i }));
+    expect(within(pane).getByLabelText(/Document Family/i)).toBeInTheDocument();
+    expect(within(pane).getByLabelText(/Include Superseded Deeds/i)).toBeInTheDocument();
+    fireEvent.click(within(pane).getByRole('button', { name: /Filters/i }));
 
     fireEvent.change(within(pane).getByLabelText(/Knowledge search query/i), {
       target: { value: 'income' },
@@ -547,26 +567,49 @@ describe('Knowledge Shells & App Wiring (TDD)', () => {
     fireEvent.click(within(pane).getByRole('button', { name: /^Search$/i }));
     fireEvent.click(await within(pane).findByRole('button', { name: /Jump to p\.3/i }));
 
-    // Slide-over drawer opens over the pane and supports Jump to Governing Document
-    const drawer = await screen.findByTestId('chart-citation-drawer');
-    expect(drawer).toBeInTheDocument();
+    // Wide split-capable citation modal opens with left provenance rail beside SandboxedDocumentViewer
+    const modal = await screen.findByTestId('chart-citation-modal');
+    expect(modal).toBeInTheDocument();
+    expect(modal).toHaveAttribute('role', 'dialog');
+    expect(modal).toHaveAttribute('aria-modal', 'true');
+    expect(modal.className).toContain('max-w-5xl');
+    expect(modal.className).toContain('h-[85vh]');
+
+    const rail = within(modal).getByTestId('citation-provenance-rail');
+    expect(within(rail).getByText('Old Trust Deed')).toBeInTheDocument();
+    expect(within(rail).getByText('Clause 5.1')).toBeInTheDocument();
+    expect(within(rail).getByText('p.3')).toBeInTheDocument();
+    expect(within(rail).getByText('SUPERSEDED')).toBeInTheDocument();
+    expect(
+      within(rail).getByText('Trustees may distribute income at their absolute discretion.')
+    ).toBeInTheDocument();
+
     await waitFor(() => {
-      expect(within(drawer).getByText(/Page 3 of 6/i)).toBeInTheDocument();
+      expect(within(modal).getByText(/Page 3 of 6/i)).toBeInTheDocument();
     });
-    fireEvent.click(within(drawer).getByRole('button', { name: /Jump to Governing Document/i }));
+    fireEvent.click(within(modal).getByRole('button', { name: /Jump to Governing Document/i }));
     await waitFor(() => {
-      expect(within(drawer).getByText('New Governing Deed')).toBeInTheDocument();
+      expect(within(modal).getByText('New Governing Deed')).toBeInTheDocument();
     });
 
-    // Close slide-over drawer
-    fireEvent.click(within(drawer).getByRole('button', { name: /Close viewer/i }));
-    expect(screen.queryByTestId('chart-citation-drawer')).not.toBeInTheDocument();
+    // Escape key dismisses citation modal
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByTestId('chart-citation-modal')).not.toBeInTheDocument();
+
+    // Open active reference hit without clause_ref -> shows ACTIVE badge and closes via Close viewer button
+    fireEvent.click(within(pane).getByRole('button', { name: /Jump to p\.2/i }));
+    const activeModal = await screen.findByTestId('chart-citation-modal');
+    const activeRail = within(activeModal).getByTestId('citation-provenance-rail');
+    expect(within(activeRail).getByText('ACTIVE')).toBeInTheDocument();
+    expect(within(activeRail).getByText('p.2')).toBeInTheDocument();
+    fireEvent.click(within(activeModal).getByRole('button', { name: /Close viewer/i }));
+    expect(screen.queryByTestId('chart-citation-modal')).not.toBeInTheDocument();
 
     // Close pane
     fireEvent.click(within(pane).getByRole('button', { name: /Close knowledge pane/i }));
     expect(onClose).toHaveBeenCalledTimes(1);
 
-    // Missing trustId renders fail-closed notice
+    // Missing trustId renders fail-closed notice with Knowledge Dossier fallback title
     rerender(
       <ChartKnowledgePane
         isOpen={true}
@@ -576,6 +619,8 @@ describe('Knowledge Shells & App Wiring (TDD)', () => {
         onExpandToStandalone={onExpand}
       />
     );
+    expect(screen.getByText('Knowledge Dossier')).toBeInTheDocument();
+    expect(screen.queryByText('Read-Only')).not.toBeInTheDocument();
     expect(screen.getByText(/not linked to a Trust Vault/i)).toBeInTheDocument();
   });
 

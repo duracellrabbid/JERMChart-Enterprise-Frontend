@@ -168,7 +168,7 @@ describe('KnowledgeHarness Core (TDD)', () => {
     });
   });
 
-  it('locks scope selector in chart-pane mode, displays Read-Only badge, External LLM Active pill, and Open in Full Research action', async () => {
+  it('locks scope selector in chart-pane mode, collapses filters behind Filters popover, and displays External LLM Active pill', async () => {
     vi.mocked(knowledgeApi.searchTrustCorpus).mockResolvedValueOnce({
       corpus_type: 'CLIENT_TRUST',
       trust_id: 'trust_alpha',
@@ -182,8 +182,6 @@ describe('KnowledgeHarness Core (TDD)', () => {
       hits: [],
     });
 
-    const onExpand = vi.fn();
-
     render(
       <KnowledgeHarness
         surface="chart-pane"
@@ -191,18 +189,33 @@ describe('KnowledgeHarness Core (TDD)', () => {
         lockedTrustId="trust_alpha"
         chartPermission="READ_ONLY"
         onInspectCitation={vi.fn()}
-        onExpandToStandalone={onExpand}
       />
     );
 
-    // Scope is locked (no Research Scope dropdown) and shows lock indicator + Read-Only badge
+    // Scope is locked (no Research Scope dropdown) and shows lock indicator without duplicate Knowledge Dossier header
     expect(screen.queryByLabelText(/Research Scope/i)).not.toBeInTheDocument();
+    expect(screen.queryByText('Knowledge Dossier')).not.toBeInTheDocument();
     expect(screen.getByTitle(/Locked to Active Chart's Trust/i)).toBeInTheDocument();
-    expect(screen.getByText('Read-Only')).toBeInTheDocument();
 
-    // Open in Full Research button
-    fireEvent.click(screen.getByRole('button', { name: /Open in Full Research/i }));
-    expect(onExpand).toHaveBeenCalledTimes(1);
+    // Filters are collapsed behind Filters toggle in chart-pane surface
+    expect(screen.queryByLabelText(/Document Family/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Include Superseded Deeds/i)).not.toBeInTheDocument();
+
+    const filtersBtn = screen.getByRole('button', { name: /Filters/i });
+    expect(filtersBtn).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(filtersBtn);
+    expect(filtersBtn).toHaveAttribute('aria-expanded', 'true');
+
+    const familySelect = screen.getByLabelText(/Document Family/i);
+    const supersededCheckbox = screen.getByLabelText(/Include Superseded Deeds/i);
+    fireEvent.change(familySelect, { target: { value: 'trust_deed' } });
+    fireEvent.click(supersededCheckbox);
+    expect(screen.getByTestId('active-filters-badge')).toHaveTextContent('2');
+
+    // Toggle closes filter popover while preserving badge count
+    fireEvent.click(filtersBtn);
+    expect(screen.queryByLabelText(/Document Family/i)).not.toBeInTheDocument();
+    expect(screen.getByTestId('active-filters-badge')).toHaveTextContent('2');
 
     // Search returning 0 hits with external egress mode shows External LLM Active & Insufficient Evidence empty card
     const input = screen.getByPlaceholderText(/Search trust deeds, clauses, or fiduciary guidance/i);

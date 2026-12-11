@@ -15,7 +15,6 @@ import {
   Lock,
   Send,
   ShieldAlert,
-  ShieldCheck,
 } from 'lucide-react';
 import type {
   AgentTurn,
@@ -302,26 +301,18 @@ const AgentTurnBlock: React.FC<AgentTurnBlockProps> = ({
   onInspectCitation,
   onResolveTier2Proposal,
 }) => {
-  const isLocal = turn.providerUsed === 'ollama';
+  const isExternalGemini = turn.providerUsed === 'gemini';
 
   return (
     <article data-testid={`agent-turn-${turn.id}`} className="bg-surface-panel">
       <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-surface-card border-b border-border-subtle">
         <p className="text-xs font-medium text-text-primary">{turn.question}</p>
-        <span
-          className={`inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold rounded-sm border shrink-0 ${
-            isLocal
-              ? 'bg-emerald-50 text-emerald-800 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-700/50'
-              : 'bg-amber-50 text-amber-800 border-amber-300 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-700/50'
-          }`}
-        >
-          {isLocal ? (
-            <ShieldCheck className="w-3 h-3 shrink-0" />
-          ) : (
+        {isExternalGemini && (
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold rounded-sm border shrink-0 bg-amber-50 text-amber-800 border-amber-300 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-700/50">
             <ShieldAlert className="w-3 h-3 shrink-0" />
-          )}
-          <span>{isLocal ? 'Zero-Egress Local (Ollama)' : 'External LLM Active (Gemini)'}</span>
-        </span>
+            <span>External LLM Active (Gemini)</span>
+          </span>
+        )}
       </div>
 
       <div className="px-3 py-3 space-y-3">
@@ -400,10 +391,40 @@ export const AgentThreadPanel: React.FC<AgentThreadPanelProps> = ({
   };
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex-1 min-h-0 h-full flex flex-col">
+      <div data-testid="agent-thread-scroll" className="flex-1 min-h-0 overflow-y-auto p-4 space-y-3">
+        {turns.length === 0 && !isAsking && (
+          <div className="flex flex-col items-center justify-center py-10 text-center text-xs text-text-muted gap-2 border border-dashed border-border-subtle rounded-sm bg-surface-panel/40 px-4">
+            <BookOpenCheck className="w-6 h-6 text-text-dim" />
+            <p>Ask a grounded question to receive citation-verified analysis.</p>
+          </div>
+        )}
+
+        {turns.length > 0 && (
+          <div className="divide-y divide-border-subtle border border-border-subtle rounded-sm overflow-hidden">
+            {turns.map((turn) => (
+              <AgentTurnBlock
+                key={turn.id}
+                turn={turn}
+                chartPermission={chartPermission}
+                onInspectCitation={onInspectCitation}
+                onResolveTier2Proposal={onResolveTier2Proposal}
+              />
+            ))}
+          </div>
+        )}
+
+        {isAsking && (
+          <div className="flex items-center justify-center py-4 text-xs text-text-muted gap-2 border border-border-subtle rounded-sm bg-surface-panel">
+            <Loader2 className="w-4 h-4 animate-spin text-accent-primary" />
+            <span>Synthesizing grounded answer...</span>
+          </div>
+        )}
+      </div>
+
       <form
         onSubmit={handleSubmit}
-        className="flex flex-col gap-2 p-3 bg-surface-panel border border-border-subtle rounded-sm"
+        className="mt-auto shrink-0 flex flex-col gap-2 p-3 border-t border-border-subtle bg-surface-panel"
       >
         <div className="flex items-center justify-between gap-2">
           <label className="flex items-center gap-1.5 text-[11px] font-medium text-text-muted">
@@ -439,34 +460,6 @@ export const AgentThreadPanel: React.FC<AgentThreadPanelProps> = ({
           </button>
         </div>
       </form>
-
-      {isAsking && (
-        <div className="flex items-center justify-center py-4 text-xs text-text-muted gap-2 border border-border-subtle rounded-sm bg-surface-panel">
-          <Loader2 className="w-4 h-4 animate-spin text-accent-primary" />
-          <span>Synthesizing grounded answer...</span>
-        </div>
-      )}
-
-      {turns.length === 0 && !isAsking && (
-        <div className="flex flex-col items-center justify-center py-10 text-center text-xs text-text-muted gap-2 border border-dashed border-border-subtle rounded-sm bg-surface-panel/40 px-4">
-          <BookOpenCheck className="w-6 h-6 text-text-dim" />
-          <p>Ask a grounded question to receive citation-verified analysis.</p>
-        </div>
-      )}
-
-      {turns.length > 0 && (
-        <div className="divide-y divide-border-subtle border border-border-subtle rounded-sm overflow-hidden">
-          {turns.map((turn) => (
-            <AgentTurnBlock
-              key={turn.id}
-              turn={turn}
-              chartPermission={chartPermission}
-              onInspectCitation={onInspectCitation}
-              onResolveTier2Proposal={onResolveTier2Proposal}
-            />
-          ))}
-        </div>
-      )}
 
       <ExternalLlmConfirmModal
         isOpen={pendingGeminiQuestion !== null}

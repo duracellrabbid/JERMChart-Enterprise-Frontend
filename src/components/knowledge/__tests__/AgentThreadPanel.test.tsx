@@ -109,8 +109,20 @@ describe('AgentThreadPanel (TDD)', () => {
       />
     );
 
-    // Zero-Egress Local (Ollama) badge
-    expect(screen.getByText('Zero-Egress Local (Ollama)')).toBeInTheDocument();
+    // Local ollama turns omit redundant per-turn Zero-Egress badge (ScopeSecurityHeader displays it)
+    expect(screen.queryByText('Zero-Egress Local (Ollama)')).not.toBeInTheDocument();
+    expect(screen.queryByText('External LLM Active (Gemini)')).not.toBeInTheDocument();
+
+    // Scrollable turns region appears above bottom-pinned Q&A composer form
+    const scrollRegion = screen.getByTestId('agent-thread-scroll');
+    const composerForm = screen.getByLabelText(/Grounded Q&A question/i).closest('form')!;
+    expect(scrollRegion.className).toContain('flex-1');
+    expect(scrollRegion.className).toContain('overflow-y-auto');
+    expect(composerForm.className).toContain('mt-auto');
+    expect(composerForm.className).toContain('border-t');
+    expect(
+      scrollRegion.compareDocumentPosition(composerForm) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
 
     // Inline [1] and [2] Sky citation chips jump to cited provenance
     const chip1 = screen.getByRole('button', { name: '[1]' });
