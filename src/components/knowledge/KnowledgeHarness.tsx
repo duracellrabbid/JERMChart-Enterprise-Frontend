@@ -191,6 +191,11 @@ export const KnowledgeHarness: React.FC<KnowledgeHarnessProps> = ({
     [activeScopeKey, trusts, lockedTrustId, lockedTrustName]
   );
 
+  const qaScopeLabel =
+    activeScope.kind === 'TRUST'
+      ? `Trust: ${activeScope.trustName}`
+      : 'Org Reference Library';
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     void search(queryInput, activeScope);
@@ -241,6 +246,8 @@ export const KnowledgeHarness: React.FC<KnowledgeHarnessProps> = ({
         activeScope={activeScope}
         lockedTrustId={lockedTrustId}
         egressMode={session.egressMode}
+        activeMode={activeMode}
+        providerPreference={session.providerPreference}
         includeSuperseded={session.includeSuperseded}
         documentFamily={session.documentFamily}
         onChangeScope={lockedTrustId ? undefined : handleScopeChange}
@@ -290,8 +297,9 @@ export const KnowledgeHarness: React.FC<KnowledgeHarnessProps> = ({
             turns={session.turns}
             isAsking={session.isAsking}
             providerPreference={session.providerPreference}
+            scopeLabel={qaScopeLabel}
             chartPermission={chartPermission}
-            onAsk={(question) => void ask(question, activeScope)}
+            onAsk={(question, provider) => void ask(question, activeScope, provider)}
             onChangeProvider={setProviderPreference}
             onInspectCitation={handleInspectProvenance}
             onResolveTier2Proposal={resolveTier2Proposal}

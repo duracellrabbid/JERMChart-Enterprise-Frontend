@@ -8,7 +8,7 @@
 import React from 'react';
 import { Lock, ShieldAlert, ShieldCheck } from 'lucide-react';
 import type { TrustSummary } from '../../types/docstore';
-import type { KnowledgeScope } from '../../types/knowledge';
+import type { KnowledgeScope, SynthesisProvider } from '../../types/knowledge';
 import { DOCUMENT_FAMILY_OPTIONS } from '../../utils/documentFamilies';
 
 export interface ScopeSecurityHeaderProps {
@@ -16,6 +16,8 @@ export interface ScopeSecurityHeaderProps {
   activeScope: KnowledgeScope;
   lockedTrustId?: string;
   egressMode: string;
+  activeMode?: 'search' | 'qa';
+  providerPreference?: SynthesisProvider;
   includeSuperseded: boolean;
   documentFamily: string | null;
   onChangeScope?: (scopeKey: string) => void;
@@ -23,11 +25,27 @@ export interface ScopeSecurityHeaderProps {
   onChangeDocumentFamily: (family: string | null) => void;
 }
 
+function resolveEgressPill(
+  egressMode: string,
+  activeMode?: 'search' | 'qa',
+  providerPreference?: SynthesisProvider
+): { isLocal: boolean; label: string } {
+  if (egressMode === 'external_llm_gemini') {
+    return { isLocal: false, label: 'External LLM Active (Gemini)' };
+  }
+  if (activeMode === 'qa' && providerPreference === 'gemini') {
+    return { isLocal: false, label: 'External LLM Armed (Gemini)' };
+  }
+  return { isLocal: true, label: 'Zero-Egress Local' };
+}
+
 export const ScopeSecurityHeader: React.FC<ScopeSecurityHeaderProps> = ({
   trusts,
   activeScope,
   lockedTrustId,
   egressMode,
+  activeMode,
+  providerPreference,
   includeSuperseded,
   documentFamily,
   onChangeScope,
@@ -35,7 +53,7 @@ export const ScopeSecurityHeader: React.FC<ScopeSecurityHeaderProps> = ({
   onChangeDocumentFamily,
 }) => {
   const isLocked = Boolean(lockedTrustId);
-  const isLocalEgress = egressMode === 'zero_egress_local';
+  const egressPill = resolveEgressPill(egressMode, activeMode, providerPreference);
   const scopeLabel =
     activeScope.kind === 'TRUST'
       ? `Trust: ${activeScope.trustName} + Org Reference`
@@ -55,17 +73,17 @@ export const ScopeSecurityHeader: React.FC<ScopeSecurityHeaderProps> = ({
 
         <span
           className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold rounded-sm border ${
-            isLocalEgress
+            egressPill.isLocal
               ? 'bg-emerald-50 text-emerald-800 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-700/50'
               : 'bg-amber-50 text-amber-800 border-amber-300 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-700/50'
           }`}
         >
-          {isLocalEgress ? (
+          {egressPill.isLocal ? (
             <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
           ) : (
             <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
           )}
-          <span>{isLocalEgress ? 'Zero-Egress Local' : 'External LLM Active'}</span>
+          <span>{egressPill.label}</span>
         </span>
       </div>
 

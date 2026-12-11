@@ -9,6 +9,7 @@ import { getReferenceDocumentContentUrl } from '../../services/docstoreApi';
 import { useDocStore } from '../../store/useDocStore';
 import { useEnterpriseStore } from '../../store/useEnterpriseStore';
 import type { DocstoreDocument } from '../../types/docstore';
+import { DeleteDocumentModal } from './DeleteDocumentModal';
 import { DocumentUploadDrawer } from './DocumentUploadDrawer';
 import { SandboxedDocumentViewer } from './SandboxedDocumentViewer';
 
@@ -40,26 +41,31 @@ const ReferenceDocumentRow: React.FC<ReferenceDocumentRowProps> = ({
       </td>
       <td className="px-4 py-3 text-xs text-text-dim font-mono">v{doc.version}</td>
       <td className="px-4 py-3 text-xs text-text-muted">{doc.status}</td>
-      <td className="px-4 py-3 text-right space-x-2">
-        <button
-          type="button"
-          onClick={() => onPreview(doc)}
-          className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-sm bg-accent-primary hover:bg-accent-primary-hover text-accent-primary-fg cursor-pointer"
-        >
-          <Eye className="w-3.5 h-3.5" />
-          <span>Preview</span>
-        </button>
-
-        {isAdmin && (
+      <td className="px-4 py-3 text-right">
+        <div className="inline-flex items-center justify-end gap-2">
           <button
             type="button"
-            onClick={() => onDelete(doc)}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-rose-700 hover:text-rose-800 bg-rose-50 hover:bg-rose-100 border border-rose-300 dark:text-rose-400 dark:bg-rose-950/20 dark:border-rose-900/50 rounded-sm cursor-pointer"
+            onClick={() => onPreview(doc)}
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-sm bg-accent-primary hover:bg-accent-primary-hover text-accent-primary-fg cursor-pointer"
           >
-            <Trash2 className="w-3.5 h-3.5" />
-            <span>Delete</span>
+            <Eye className="w-3.5 h-3.5" />
+            <span>Preview</span>
           </button>
-        )}
+
+          {isAdmin && (
+            <>
+              <span aria-hidden="true" className="h-4 w-px bg-border-subtle" />
+              <button
+                type="button"
+                onClick={() => onDelete(doc)}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-rose-700 hover:text-rose-800 bg-rose-50 hover:bg-rose-100 border border-rose-300 dark:text-rose-400 dark:bg-rose-950/20 dark:border-rose-900/50 rounded-sm cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Delete</span>
+              </button>
+            </>
+          )}
+        </div>
       </td>
     </tr>
   );
@@ -75,6 +81,7 @@ export const AdminReferenceLibraryView: React.FC = () => {
 
   const [isUploadOpen, setIsUploadOpen] = useState(false);
   const [previewDoc, setPreviewDoc] = useState<DocstoreDocument | null>(null);
+  const [deleteTargetDoc, setDeleteTargetDoc] = useState<DocstoreDocument | null>(null);
   const hasLoadedRef = useRef(false);
 
   const isAdmin = currentUser?.role === 'admin';
@@ -88,14 +95,6 @@ export const AdminReferenceLibraryView: React.FC = () => {
       void loadReferenceDocuments();
     }
   }, [loadReferenceDocuments]);
-
-  const handleDelete = async (doc: DocstoreDocument) => {
-    try {
-      await deleteReferenceDocument(doc.id);
-    } catch {
-      // Error captured in useDocStore.error
-    }
-  };
 
   const previewUrl = previewDoc ? getReferenceDocumentContentUrl(previewDoc.id) : null;
 
@@ -154,7 +153,7 @@ export const AdminReferenceLibraryView: React.FC = () => {
                   doc={doc}
                   isAdmin={isAdmin}
                   onPreview={setPreviewDoc}
-                  onDelete={(d) => void handleDelete(d)}
+                  onDelete={setDeleteTargetDoc}
                 />
               ))}
             </tbody>
@@ -163,16 +162,26 @@ export const AdminReferenceLibraryView: React.FC = () => {
       )}
 
       {isAdmin && (
-        <DocumentUploadDrawer
-          isOpen={isUploadOpen}
-          onClose={() => setIsUploadOpen(false)}
-          activeTrustId={null}
-          documents={referenceDocuments}
-          corpusLabel="Reference Document"
-          onUpload={async (formData) => {
-            await uploadReferenceDocument(formData);
-          }}
-        />
+        <>
+          <DocumentUploadDrawer
+            isOpen={isUploadOpen}
+            onClose={() => setIsUploadOpen(false)}
+            activeTrustId={null}
+            documents={referenceDocuments}
+            corpusLabel="Reference Document"
+            onUpload={async (formData) => {
+              await uploadReferenceDocument(formData);
+            }}
+          />
+
+          <DeleteDocumentModal
+            document={deleteTargetDoc}
+            onClose={() => setDeleteTargetDoc(null)}
+            onConfirm={async (doc) => {
+              await deleteReferenceDocument(doc.id);
+            }}
+          />
+        </>
       )}
 
       <SandboxedDocumentViewer

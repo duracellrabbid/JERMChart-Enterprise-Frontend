@@ -4,11 +4,12 @@
  */
 
 import React, { useEffect, useRef, useState } from 'react';
-import { Eye, FileText, FolderLock, Plus, Trash2, Upload } from 'lucide-react';
+import { Eye, FileText, FolderLock, Loader2, Plus, Trash2, Upload } from 'lucide-react';
 import { getTrustDocumentContentUrl } from '../../services/docstoreApi';
 import { useDocStore } from '../../store/useDocStore';
 import { useEnterpriseStore } from '../../store/useEnterpriseStore';
 import type { DocstoreDocument, TrustSummary } from '../../types/docstore';
+import { DeleteDocumentModal } from './DeleteDocumentModal';
 import { DocumentUploadDrawer } from './DocumentUploadDrawer';
 import { SandboxedDocumentViewer } from './SandboxedDocumentViewer';
 
@@ -155,28 +156,104 @@ const TrustDocumentRow: React.FC<TrustDocumentRowProps> = ({
       <td className="px-4 py-3">
         <StatusBadge status={doc.status} />
       </td>
-      <td className="px-4 py-3 text-right space-x-2">
-        <button
-          type="button"
-          onClick={() => onPreview(doc)}
-          className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-sm bg-accent-primary hover:bg-accent-primary-hover text-accent-primary-fg cursor-pointer"
-        >
-          <Eye className="w-3.5 h-3.5" />
-          <span>Preview</span>
-        </button>
-
-        {canWrite && (
+      <td className="px-4 py-3 text-right">
+        <div className="inline-flex items-center justify-end gap-2">
           <button
             type="button"
-            onClick={() => onDelete(doc)}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-rose-700 hover:text-rose-800 bg-rose-50 hover:bg-rose-100 border border-rose-300 dark:text-rose-400 dark:bg-rose-950/20 dark:border-rose-900/50 rounded-sm cursor-pointer"
+            onClick={() => onPreview(doc)}
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-sm bg-accent-primary hover:bg-accent-primary-hover text-accent-primary-fg cursor-pointer"
           >
-            <Trash2 className="w-3.5 h-3.5" />
-            <span>Delete</span>
+            <Eye className="w-3.5 h-3.5" />
+            <span>Preview</span>
           </button>
-        )}
+
+          {canWrite && (
+            <>
+              <span aria-hidden="true" className="h-4 w-px bg-border-subtle" />
+              <button
+                type="button"
+                onClick={() => onDelete(doc)}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-rose-700 hover:text-rose-800 bg-rose-50 hover:bg-rose-100 border border-rose-300 dark:text-rose-400 dark:bg-rose-950/20 dark:border-rose-900/50 rounded-sm cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Delete</span>
+              </button>
+            </>
+          )}
+        </div>
       </td>
     </tr>
+  );
+};
+
+interface TrustDocumentsPanelProps {
+  loading: boolean;
+  activeTrust: TrustSummary | null;
+  trustDocuments: DocstoreDocument[];
+  canWrite: boolean;
+  onPreview: (trustId: string, doc: DocstoreDocument) => void;
+  onRequestDelete: (doc: DocstoreDocument) => void;
+}
+
+const TrustDocumentsPanel: React.FC<TrustDocumentsPanelProps> = ({
+  loading,
+  activeTrust,
+  trustDocuments,
+  canWrite,
+  onPreview,
+  onRequestDelete,
+}) => {
+  if (!activeTrust) {
+    return (
+      <div className="text-center py-12 border border-dashed border-border-subtle rounded-sm bg-surface-panel/50 text-xs text-text-muted">
+        No documents stored in this trust vault yet.
+      </div>
+    );
+  }
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center gap-2 py-12 border border-border-subtle rounded-sm bg-surface-panel/50 text-xs text-text-muted">
+        <Loader2 className="w-4 h-4 animate-spin text-accent-primary" />
+        <span>Loading trust documents...</span>
+      </div>
+    );
+  }
+
+  if (trustDocuments.length === 0) {
+    return (
+      <div className="text-center py-12 border border-dashed border-border-subtle rounded-sm bg-surface-panel/50 text-xs text-text-muted">
+        No documents stored in this trust vault yet.
+      </div>
+    );
+  }
+
+  return (
+    <div className="border border-border-subtle rounded-sm overflow-hidden bg-surface-panel shadow-xl">
+      <table className="w-full text-left border-collapse">
+        <thead>
+          <tr className="bg-surface-card border-b border-border-subtle text-text-muted text-xs font-semibold uppercase tracking-wider">
+            <th className="px-4 py-3">Title</th>
+            <th className="px-4 py-3">Family</th>
+            <th className="px-4 py-3">Effective Date</th>
+            <th className="px-4 py-3">Version</th>
+            <th className="px-4 py-3">Status</th>
+            <th className="px-4 py-3 text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {trustDocuments.map((doc) => (
+            <TrustDocumentRow
+              key={doc.id}
+              doc={doc}
+              canWrite={canWrite}
+              onPreview={(d) => onPreview(activeTrust.id, d)}
+              onDelete={onRequestDelete}
+            />
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 };
 
@@ -186,6 +263,7 @@ export const TrustWorkspaceView: React.FC = () => {
   const selectedTrustId = useDocStore((state) => state.selectedTrustId);
   const trustDocuments = useDocStore((state) => state.trustDocuments);
   const lineage = useDocStore((state) => state.lineage);
+  const loading = useDocStore((state) => state.loading);
   const error = useDocStore((state) => state.error);
   const loadTrusts = useDocStore((state) => state.loadTrusts);
   const selectTrust = useDocStore((state) => state.selectTrust);
@@ -196,6 +274,7 @@ export const TrustWorkspaceView: React.FC = () => {
 
   const [isUploadOpen, setIsUploadOpen] = useState(false);
   const [previewDoc, setPreviewDoc] = useState<DocstoreDocument | null>(null);
+  const [deleteTargetDoc, setDeleteTargetDoc] = useState<DocstoreDocument | null>(null);
   const hasLoadedRef = useRef(false);
 
   useEffect(() => {
@@ -214,20 +293,13 @@ export const TrustWorkspaceView: React.FC = () => {
 
   const handleSelectTrust = (trustId: string) => {
     setPreviewDoc(null);
+    setDeleteTargetDoc(null);
     void selectTrust(trustId);
   };
 
   const handleOpenPreview = (trustId: string, doc: DocstoreDocument) => {
     setPreviewDoc(doc);
     void loadLineage(trustId, doc.id);
-  };
-
-  const handleDelete = async (trustId: string, doc: DocstoreDocument) => {
-    try {
-      await deleteTrustDocument(trustId, doc.id);
-    } catch {
-      // Error captured in useDocStore.error
-    }
   };
 
   const previewUrl =
@@ -277,52 +349,39 @@ export const TrustWorkspaceView: React.FC = () => {
             )}
           </div>
 
-          {!activeTrust || trustDocuments.length === 0 ? (
-            <div className="text-center py-12 border border-dashed border-border-subtle rounded-sm bg-surface-panel/50 text-xs text-text-muted">
-              No documents stored in this trust vault yet.
-            </div>
-          ) : (
-            <div className="border border-border-subtle rounded-sm overflow-hidden bg-surface-panel shadow-xl">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="bg-surface-card border-b border-border-subtle text-text-muted text-xs font-semibold uppercase tracking-wider">
-                    <th className="px-4 py-3">Title</th>
-                    <th className="px-4 py-3">Family</th>
-                    <th className="px-4 py-3">Effective Date</th>
-                    <th className="px-4 py-3">Version</th>
-                    <th className="px-4 py-3">Status</th>
-                    <th className="px-4 py-3 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {trustDocuments.map((doc) => (
-                    <TrustDocumentRow
-                      key={doc.id}
-                      doc={doc}
-                      canWrite={canWrite}
-                      onPreview={(d) => handleOpenPreview(activeTrust.id, d)}
-                      onDelete={(d) => void handleDelete(activeTrust.id, d)}
-                    />
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
+          <TrustDocumentsPanel
+            loading={loading}
+            activeTrust={activeTrust}
+            trustDocuments={trustDocuments}
+            canWrite={canWrite}
+            onPreview={handleOpenPreview}
+            onRequestDelete={setDeleteTargetDoc}
+          />
         </div>
       </div>
 
       {activeTrust && (
         <>
           {canWrite && (
-            <DocumentUploadDrawer
-              isOpen={isUploadOpen}
-              onClose={() => setIsUploadOpen(false)}
-              activeTrustId={activeTrust.id}
-              documents={trustDocuments}
-              onUpload={async (formData) => {
-                await uploadTrustDocument(activeTrust.id, formData);
-              }}
-            />
+            <>
+              <DocumentUploadDrawer
+                isOpen={isUploadOpen}
+                onClose={() => setIsUploadOpen(false)}
+                activeTrustId={activeTrust.id}
+                documents={trustDocuments}
+                onUpload={async (formData) => {
+                  await uploadTrustDocument(activeTrust.id, formData);
+                }}
+              />
+
+              <DeleteDocumentModal
+                document={deleteTargetDoc}
+                onClose={() => setDeleteTargetDoc(null)}
+                onConfirm={async (doc) => {
+                  await deleteTrustDocument(activeTrust.id, doc.id);
+                }}
+              />
+            </>
           )}
 
           <SandboxedDocumentViewer

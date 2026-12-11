@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within, act } from '@testing-library/react';
 import * as pdfjsLib from 'pdfjs-dist';
 import { TrustWorkspaceView } from '../TrustWorkspaceView';
 import { DocumentUploadDrawer } from '../DocumentUploadDrawer';
@@ -233,6 +233,11 @@ describe('TrustWorkspaceView, DocumentUploadDrawer & AdminReferenceLibraryView (
       });
 
       fireEvent.click(screen.getByRole('button', { name: /delete/i }));
+      const deleteDialog = screen.getByRole('dialog');
+      expect(within(deleteDialog).getByText('Sterling Deed of Variation')).toBeInTheDocument();
+      expect(docstoreApi.deleteTrustDocument).not.toHaveBeenCalled();
+
+      fireEvent.click(within(deleteDialog).getByRole('button', { name: /confirm permanent delete/i }));
       await waitFor(() => {
         expect(docstoreApi.deleteTrustDocument).toHaveBeenCalledWith('trust_rw', 'doc_other');
       });
@@ -379,6 +384,11 @@ describe('TrustWorkspaceView, DocumentUploadDrawer & AdminReferenceLibraryView (
       fireEvent.click(screen.getByRole('button', { name: /close viewer/i }));
 
       fireEvent.click(screen.getByRole('button', { name: /delete/i }));
+      const deleteDialog = screen.getByRole('dialog');
+      expect(within(deleteDialog).getByText('Jersey Trusts Law 1984')).toBeInTheDocument();
+      expect(docstoreApi.deleteReferenceDocument).not.toHaveBeenCalled();
+
+      fireEvent.click(within(deleteDialog).getByRole('button', { name: /confirm permanent delete/i }));
       await waitFor(() => {
         expect(docstoreApi.deleteReferenceDocument).toHaveBeenCalledWith('ref_1');
       });
@@ -521,6 +531,7 @@ describe('TrustWorkspaceView, DocumentUploadDrawer & AdminReferenceLibraryView (
 
       const { unmount } = render(<TrustWorkspaceView />);
       fireEvent.click(screen.getByRole('button', { name: /delete/i }));
+      fireEvent.click(screen.getByRole('button', { name: /confirm permanent delete/i }));
       await waitFor(() => {
         expect(useDocStore.getState().trustDocuments).toEqual([]);
       });
@@ -530,6 +541,7 @@ describe('TrustWorkspaceView, DocumentUploadDrawer & AdminReferenceLibraryView (
 
       render(<AdminReferenceLibraryView />);
       fireEvent.click(screen.getByRole('button', { name: /delete/i }));
+      fireEvent.click(screen.getByRole('button', { name: /confirm permanent delete/i }));
       await waitFor(() => {
         expect(useDocStore.getState().referenceDocuments).toEqual([]);
       });
@@ -577,11 +589,15 @@ describe('TrustWorkspaceView, DocumentUploadDrawer & AdminReferenceLibraryView (
         expect(docstoreApi.createTrust).toHaveBeenCalled();
       });
 
-      // Delete failure handled gracefully without unhandled rejection
+      // Delete failure handled gracefully with inline alert in confirmation modal
       fireEvent.click(screen.getByRole('button', { name: /delete/i }));
+      fireEvent.click(screen.getByRole('button', { name: /confirm permanent delete/i }));
       await waitFor(() => {
         expect(docstoreApi.deleteTrustDocument).toHaveBeenCalled();
       });
+      expect(within(screen.getByRole('dialog')).getByRole('alert')).toHaveTextContent('DOC_DELETE_FAILED');
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^cancel$/i }));
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       unmount();
 
       // Empty trust list state
@@ -597,9 +613,11 @@ describe('TrustWorkspaceView, DocumentUploadDrawer & AdminReferenceLibraryView (
       expect(screen.getByText('REF_ERR')).toBeInTheDocument();
       expect(screen.getByText('—')).toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: /delete/i }));
+      fireEvent.click(screen.getByRole('button', { name: /confirm permanent delete/i }));
       await waitFor(() => {
         expect(docstoreApi.deleteReferenceDocument).toHaveBeenCalled();
       });
+      expect(within(screen.getByRole('dialog')).getByRole('alert')).toHaveTextContent('REF_DELETE_FAILED');
       unmountRef();
 
       useDocStore.setState({ referenceDocuments: [], error: null });
@@ -673,6 +691,74 @@ describe('TrustWorkspaceView, DocumentUploadDrawer & AdminReferenceLibraryView (
       const submittedForm = onUpload.mock.calls[2][0] as FormData;
       expect(submittedForm.get('jurisdiction')).toBe('Jersey');
       expect(submittedForm.get('supersedes_doc_id')).toBeNull();
+    });
+
+    it('renders loading state in TrustWorkspaceView, hairline divider between Preview and Delete, and DeleteDocumentModal warning/error branches', async () => {
+      vi.mocked(docstoreApi.deleteTrustDocument)
+        .mockRejectedValueOnce('string-delete-failure')
+        .mockResolvedValueOnce(undefined);
+
+      useEnterpriseStore.setState({ currentUser: adminUser });
+      useDocStore.setState({
+        trusts: [readWriteTrust],
+        selectedTrustId: 'trust_rw',
+        trustDocuments: [],
+        loading: true,
+      });
+
+      render(<TrustWorkspaceView />);
+      expect(screen.getByText('Loading trust documents...')).toBeInTheDocument();
+      expect(screen.queryByText('No documents stored in this trust vault yet.')).not.toBeInTheDocument();
+
+      const supersededNoParent: DocstoreDocument = {
+        ...docOtherTrust,
+        id: 'doc_sup_root',
+        title: 'Superseded Root Deed',
+        status: 'SUPERSEDED',
+        supersedes_doc_id: null,
+      };
+      const activeWithParent: DocstoreDocument = {
+        ...docOtherTrust,
+        id: 'doc_act_child',
+        title: 'Active Restated Deed',
+        version: 2,
+        status: 'ACTIVE',
+        supersedes_doc_id: 'doc_sup_root',
+      };
+
+      act(() => {
+        useDocStore.setState({
+          loading: false,
+          trustDocuments: [supersededNoParent, activeWithParent],
+        });
+      });
+
+      const deleteButtons = screen.getAllByRole('button', { name: /^delete$/i });
+      // Hairline divider separates Preview and Delete
+      const firstRowActions = deleteButtons[0].parentElement!;
+      expect(firstRowActions.querySelector('.h-4.w-px.bg-border-subtle')).not.toBeNull();
+
+      // Superseded document without supersedes_doc_id does not display supersession-lineage amber warning
+      fireEvent.click(deleteButtons[0]);
+      let dialog = screen.getByRole('dialog');
+      expect(within(dialog).getByText('Superseded Root Deed')).toBeInTheDocument();
+      expect(within(dialog).queryByText(/breaks supersession lineage/i)).not.toBeInTheDocument();
+      fireEvent.click(within(dialog).getByRole('button', { name: /^cancel$/i }));
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+      // Active document displays amber warning and handles non-Error rejection inline before succeeding
+      fireEvent.click(deleteButtons[1]);
+      dialog = screen.getByRole('dialog');
+      expect(within(dialog).getByText('Active Restated Deed')).toBeInTheDocument();
+      expect(within(dialog).getByText(/breaks supersession lineage/i)).toBeInTheDocument();
+
+      fireEvent.click(within(dialog).getByRole('button', { name: /confirm permanent delete/i }));
+      expect(await within(dialog).findByRole('alert')).toHaveTextContent('Failed to delete document');
+
+      fireEvent.click(within(dialog).getByRole('button', { name: /confirm permanent delete/i }));
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      });
     });
   });
 });

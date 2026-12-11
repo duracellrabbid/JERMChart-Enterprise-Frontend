@@ -314,4 +314,54 @@ describe('AgentThreadPanel (TDD)', () => {
     fireEvent.click(screen.getAllByRole('button', { name: '[1]' })[0]);
     expect(onInspectCitation).toHaveBeenCalledWith(sampleTurnLocal.citations[0]);
   });
+
+  it('requires ExternalLlmConfirmModal confirmation before dispatching Gemini Q&A and keeps input on cancel', () => {
+    const onAsk = vi.fn();
+
+    render(
+      <AgentThreadPanel
+        turns={[]}
+        isAsking={false}
+        providerPreference="gemini"
+        scopeLabel="Trust: Sterling Family Trust"
+        onAsk={onAsk}
+        onChangeProvider={vi.fn()}
+        onInspectCitation={vi.fn()}
+        onResolveTier2Proposal={vi.fn()}
+      />
+    );
+
+    const input = screen.getByLabelText(/Grounded Q&A question/i) as HTMLInputElement;
+
+    // Blank submission delegates immediately for validation without opening egress modal
+    fireEvent.change(input, { target: { value: '   ' } });
+    fireEvent.click(screen.getByRole('button', { name: /^Ask$/i }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(onAsk).toHaveBeenCalledWith('   ');
+    onAsk.mockClear();
+
+    // Non-empty submission with Gemini opens ExternalLlmConfirmModal without calling onAsk
+    fireEvent.change(input, { target: { value: 'Who holds appointment power?' } });
+    fireEvent.click(screen.getByRole('button', { name: /^Ask$/i }));
+
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).toBeInTheDocument();
+    expect(dialog).toHaveTextContent('Trust: Sterling Family Trust');
+    expect(dialog).toHaveTextContent('Who holds appointment power?');
+    expect(dialog).toHaveTextContent(/audit log/i);
+    expect(onAsk).not.toHaveBeenCalled();
+
+    // Cancel preserves input and never calls onAsk
+    fireEvent.click(screen.getByRole('button', { name: /Cancel \(Keep Local\)/i }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(onAsk).not.toHaveBeenCalled();
+    expect(input.value).toBe('Who holds appointment power?');
+
+    // Re-submit and approve -> closes modal, clears input, calls onAsk with 'gemini'
+    fireEvent.click(screen.getByRole('button', { name: /^Ask$/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Approve External Q&A \(Logged\)/i }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(onAsk).toHaveBeenCalledWith('Who holds appointment power?', 'gemini');
+    expect(input.value).toBe('');
+  });
 });

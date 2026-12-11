@@ -325,4 +325,48 @@ describe('docstoreApi & useDocStore', () => {
     expect(useDocStore.getState().trustDocuments).toEqual([docTrust2]);
     expect(useDocStore.getState().error).toBeNull();
   });
+
+  it('clears trustDocuments immediately and sets loading true while selectTrust fetch is pending', async () => {
+    let resolveFetch: (val: any) => void = () => {};
+    const docTrust2: DocstoreDocument = {
+      ...sampleDoc,
+      id: 'doc_2',
+      trust_id: 'trust_2',
+      title: 'Beta Deed',
+    };
+    const fetchMock = vi.fn().mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveFetch = resolve;
+        })
+    );
+    global.fetch = fetchMock as any;
+
+    useDocStore.setState({
+      selectedTrustId: 'trust_1',
+      trustDocuments: [sampleDoc],
+      loading: false,
+      error: 'stale error',
+    });
+
+    const pendingSelect = useDocStore.getState().selectTrust('trust_2');
+
+    // Synchronously before fetch resolves: trustDocuments must already be cleared and loading true
+    const midFlight = useDocStore.getState();
+    expect(midFlight.selectedTrustId).toBe('trust_2');
+    expect(midFlight.trustDocuments).toEqual([]);
+    expect(midFlight.loading).toBe(true);
+    expect(midFlight.error).toBeNull();
+
+    resolveFetch({
+      ok: true,
+      status: 200,
+      json: async () => [docTrust2],
+    });
+    await pendingSelect;
+
+    const settled = useDocStore.getState();
+    expect(settled.loading).toBe(false);
+    expect(settled.trustDocuments).toEqual([docTrust2]);
+  });
 });

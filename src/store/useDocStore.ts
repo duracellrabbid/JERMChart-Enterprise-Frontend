@@ -81,13 +81,24 @@ export const useDocStore = create<DocStoreState>((set, get) => ({
   selectTrust: async (trustId: string | null) => {
     selectTrustRequestSeq += 1;
     const reqId = selectTrustRequestSeq;
-    set({ selectedTrustId: trustId, lineage: [], error: null });
     if (!trustId) {
-      set({ trustDocuments: [], loading: false });
+      set({
+        selectedTrustId: null,
+        trustDocuments: [],
+        lineage: [],
+        loading: false,
+        error: null,
+      });
       return;
     }
 
-    set({ loading: true });
+    set({
+      selectedTrustId: trustId,
+      trustDocuments: [],
+      lineage: [],
+      loading: true,
+      error: null,
+    });
     try {
       const trustDocuments = await docstoreApi.listTrustDocuments(trustId);
       if (reqId !== selectTrustRequestSeq) {

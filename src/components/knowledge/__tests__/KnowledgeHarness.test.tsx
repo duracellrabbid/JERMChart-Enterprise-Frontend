@@ -210,7 +210,7 @@ describe('KnowledgeHarness Core (TDD)', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Search$/i }));
 
     await waitFor(() => {
-      expect(screen.getByText('External LLM Active')).toBeInTheDocument();
+      expect(screen.getByText('External LLM Active (Gemini)')).toBeInTheDocument();
       expect(screen.getByText(/No matching clauses found/i)).toBeInTheDocument();
     });
   });
@@ -403,5 +403,72 @@ describe('KnowledgeHarness Core (TDD)', () => {
         provenance: trustVaultHit.provenance,
       })
     );
+  });
+
+  it('updates ScopeSecurityHeader to External LLM Armed (Gemini) when switching provider and gates Gemini Q&A behind ExternalLlmConfirmModal', async () => {
+    vi.mocked(knowledgeApi.askOrgReferenceCorpus).mockResolvedValueOnce({
+      corpus_type: 'ORG_REFERENCE',
+      trust_id: null,
+      answer_text: 'Statutory precedent applies [1].',
+      insufficient_evidence: false,
+      claims: [],
+      citations: [supersededRefHit.provenance],
+      provider_used: 'gemini',
+      egress_mode: 'external_llm_gemini',
+    });
+
+    useFeatureFlagsStore.setState({
+      flags: { docstore: true, rag_ingestion: false, rag_search: true, kb_chat: true },
+      loaded: true,
+    });
+
+    render(
+      <KnowledgeHarness
+        surface="standalone"
+        trusts={trusts}
+        onInspectCitation={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText('Zero-Egress Local')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: /Grounded Q&A/i }));
+
+    // Switching Synthesis Provider to Gemini immediately updates ScopeSecurityHeader pill to amber Armed
+    fireEvent.change(screen.getByLabelText(/Synthesis Provider/i), {
+      target: { value: 'gemini' },
+    });
+    const armedPill = screen.getByText('External LLM Armed (Gemini)').parentElement!;
+    expect(armedPill.className).toContain('amber');
+    expect(screen.queryByText('Zero-Egress Local')).not.toBeInTheDocument();
+
+    // Submitting opens ExternalLlmConfirmModal with Org Reference Library scope
+    fireEvent.change(screen.getByLabelText(/Grounded Q&A question/i), {
+      target: { value: 'What does statutory precedent require?' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /^Ask$/i }));
+
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).toHaveTextContent('Org Reference Library');
+    expect(dialog).toHaveTextContent('What does statutory precedent require?');
+    expect(knowledgeApi.askOrgReferenceCorpus).not.toHaveBeenCalled();
+
+    // Cancel keeps it local and does not dispatch API
+    fireEvent.click(screen.getByRole('button', { name: /Cancel \(Keep Local\)/i }));
+    expect(knowledgeApi.askOrgReferenceCorpus).not.toHaveBeenCalled();
+
+    // Re-submit and approve -> dispatches API with provider: 'gemini' and updates pill to Active
+    fireEvent.click(screen.getByRole('button', { name: /^Ask$/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Approve External Q&A \(Logged\)/i }));
+
+    await waitFor(() => {
+      expect(knowledgeApi.askOrgReferenceCorpus).toHaveBeenCalledWith({
+        question: 'What does statutory precedent require?',
+        include_superseded: false,
+        document_family: null,
+        provider: 'gemini',
+      });
+    });
+
+    expect(screen.getAllByText('External LLM Active (Gemini)').length).toBeGreaterThanOrEqual(1);
   });
 });

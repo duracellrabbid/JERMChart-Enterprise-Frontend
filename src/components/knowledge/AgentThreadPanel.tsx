@@ -24,13 +24,15 @@ import type {
   Tier2Proposal,
   ToolExecutionTrace,
 } from '../../types/knowledge';
+import { ExternalLlmConfirmModal } from './ExternalLlmConfirmModal';
 
 export interface AgentThreadPanelProps {
   turns: AgentTurn[];
   isAsking: boolean;
   providerPreference: SynthesisProvider;
+  scopeLabel?: string;
   chartPermission?: 'READ_ONLY' | 'READ_WRITE';
-  onAsk: (question: string) => void;
+  onAsk: (question: string, provider?: SynthesisProvider) => void;
   onChangeProvider: (provider: SynthesisProvider) => void;
   onInspectCitation: (citation: CitationProvenance) => void;
   onResolveTier2Proposal: (
@@ -366,6 +368,7 @@ export const AgentThreadPanel: React.FC<AgentThreadPanelProps> = ({
   turns,
   isAsking,
   providerPreference,
+  scopeLabel = 'Org Reference Library',
   chartPermission,
   onAsk,
   onChangeProvider,
@@ -373,13 +376,27 @@ export const AgentThreadPanel: React.FC<AgentThreadPanelProps> = ({
   onResolveTier2Proposal,
 }) => {
   const [questionInput, setQuestionInput] = useState('');
+  const [pendingGeminiQuestion, setPendingGeminiQuestion] = useState<string | null>(null);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    onAsk(questionInput);
-    if (questionInput.trim().length > 0) {
-      setQuestionInput('');
+    if (questionInput.trim().length === 0) {
+      onAsk(questionInput);
+      return;
     }
+    if (providerPreference === 'gemini') {
+      setPendingGeminiQuestion(questionInput);
+      return;
+    }
+    onAsk(questionInput);
+    setQuestionInput('');
+  };
+
+  const handleConfirmGemini = () => {
+    const questionToSend = pendingGeminiQuestion!;
+    setPendingGeminiQuestion(null);
+    setQuestionInput('');
+    onAsk(questionToSend, 'gemini');
   };
 
   return (
@@ -450,6 +467,14 @@ export const AgentThreadPanel: React.FC<AgentThreadPanelProps> = ({
           ))}
         </div>
       )}
+
+      <ExternalLlmConfirmModal
+        isOpen={pendingGeminiQuestion !== null}
+        scopeLabel={scopeLabel}
+        questionPreview={pendingGeminiQuestion ?? ''}
+        onCancel={() => setPendingGeminiQuestion(null)}
+        onConfirm={handleConfirmGemini}
+      />
     </div>
   );
 };
